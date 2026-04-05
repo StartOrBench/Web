@@ -1,5 +1,33 @@
 const BASE_URL = 'http://localhost:8080'
 
+export interface UserDto {
+  userId: string
+  username: string
+  email: string
+  firstName: string
+  lastName: string
+}
+
+export interface LoginRequest {
+  login: string
+  password: string
+}
+
+export async function loginUser(request: LoginRequest): Promise<UserDto | null> {
+  try {
+    const res = await fetch(`${BASE_URL}/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    })
+    if (!res.ok) return null
+    return res.json()
+  } catch (err) {
+    console.error('loginUser error:', err)
+    return null
+  }
+}
+
 export interface NflPlayer {
   playerId: number
   teamKey: string

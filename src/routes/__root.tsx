@@ -1,13 +1,14 @@
-import { Outlet, createRootRoute } from '@tanstack/react-router'
+import { Outlet, createRootRoute, useRouterState } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 
 import Header from '../components/Header'
 
-export const Route = createRootRoute({
-  component: () => (
+function RootLayout() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  return (
     <>
-      <Header />
+      {pathname !== '/login' && <Header />}
       <Outlet />
       <TanStackDevtools
         config={{
@@ -21,5 +22,9 @@ export const Route = createRootRoute({
         ]}
       />
     </>
-  ),
+  )
+}
+
+export const Route = createRootRoute({
+  component: RootLayout,
 })
