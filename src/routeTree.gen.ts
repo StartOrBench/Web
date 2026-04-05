@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as RegisterRouteImport } from './routes/register'
 import { Route as PlayersRouteImport } from './routes/players'
 import { Route as NewsRouteImport } from './routes/news'
 import { Route as MyTeamRouteImport } from './routes/my-team'
@@ -16,6 +17,11 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DemoTableRouteImport } from './routes/demo/table'
 
+const RegisterRoute = RegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PlayersRoute = PlayersRouteImport.update({
   id: '/players',
   path: '/players',
@@ -53,6 +59,7 @@ export interface FileRoutesByFullPath {
   '/my-team': typeof MyTeamRoute
   '/news': typeof NewsRoute
   '/players': typeof PlayersRoute
+  '/register': typeof RegisterRoute
   '/demo/table': typeof DemoTableRoute
 }
 export interface FileRoutesByTo {
@@ -61,6 +68,7 @@ export interface FileRoutesByTo {
   '/my-team': typeof MyTeamRoute
   '/news': typeof NewsRoute
   '/players': typeof PlayersRoute
+  '/register': typeof RegisterRoute
   '/demo/table': typeof DemoTableRoute
 }
 export interface FileRoutesById {
@@ -70,13 +78,28 @@ export interface FileRoutesById {
   '/my-team': typeof MyTeamRoute
   '/news': typeof NewsRoute
   '/players': typeof PlayersRoute
+  '/register': typeof RegisterRoute
   '/demo/table': typeof DemoTableRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/my-team' | '/news' | '/players' | '/demo/table'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/my-team'
+    | '/news'
+    | '/players'
+    | '/register'
+    | '/demo/table'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/my-team' | '/news' | '/players' | '/demo/table'
+  to:
+    | '/'
+    | '/login'
+    | '/my-team'
+    | '/news'
+    | '/players'
+    | '/register'
+    | '/demo/table'
   id:
     | '__root__'
     | '/'
@@ -84,6 +107,7 @@ export interface FileRouteTypes {
     | '/my-team'
     | '/news'
     | '/players'
+    | '/register'
     | '/demo/table'
   fileRoutesById: FileRoutesById
 }
@@ -93,11 +117,19 @@ export interface RootRouteChildren {
   MyTeamRoute: typeof MyTeamRoute
   NewsRoute: typeof NewsRoute
   PlayersRoute: typeof PlayersRoute
+  RegisterRoute: typeof RegisterRoute
   DemoTableRoute: typeof DemoTableRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/register': {
+      id: '/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/players': {
       id: '/players'
       path: '/players'
@@ -149,6 +181,7 @@ const rootRouteChildren: RootRouteChildren = {
   MyTeamRoute: MyTeamRoute,
   NewsRoute: NewsRoute,
   PlayersRoute: PlayersRoute,
+  RegisterRoute: RegisterRoute,
   DemoTableRoute: DemoTableRoute,
 }
 export const routeTree = rootRouteImport

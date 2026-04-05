@@ -8,7 +8,7 @@ function RootLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   return (
     <>
-      {pathname !== '/login' && <Header />}
+      {pathname !== '/login' && pathname !== '/register' && <Header />}
       <Outlet />
       <TanStackDevtools
         config={{

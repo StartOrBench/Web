@@ -13,6 +13,30 @@ export interface LoginRequest {
   password: string
 }
 
+export interface RegisterRequest {
+  username: string
+  email: string
+  firstName: string
+  lastName: string
+  password: string
+}
+
+export async function registerUser(request: RegisterRequest): Promise<UserDto | null | 'conflict'> {
+  try {
+    const res = await fetch(`${BASE_URL}/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    })
+    if (res.status === 409) return 'conflict'
+    if (!res.ok) return null
+    return res.json()
+  } catch (err) {
+    console.error('registerUser error:', err)
+    return null
+  }
+}
+
 export async function loginUser(request: LoginRequest): Promise<UserDto | null> {
   try {
     const res = await fetch(`${BASE_URL}/login`, {

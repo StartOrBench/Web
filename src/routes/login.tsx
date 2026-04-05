@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { LogIn, Eye, EyeOff, AlertCircle } from 'lucide-react'
 import { loginUser } from '@/lib/api'
@@ -109,6 +109,13 @@ function LoginPage() {
             </button>
           </form>
         </div>
+
+        <p className="text-center text-sm text-gray-500 mt-4">
+          Don't have an account?{' '}
+          <Link to="/register" className="text-green-400 hover:text-green-300 font-medium transition-colors">
+            Create one
+          </Link>
+        </p>
       </div>
     </div>
   )
