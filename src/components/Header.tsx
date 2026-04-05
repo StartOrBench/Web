@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import {
   LayoutDashboard,
@@ -8,7 +8,10 @@ import {
   Menu,
   X,
   Trophy,
+  LogIn,
+  LogOut,
 } from 'lucide-react'
+import type { UserDto } from '@/lib/api'
 
 const navLinks = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -17,8 +20,25 @@ const navLinks = [
   { to: '/news', label: 'News', icon: Newspaper },
 ]
 
+function getStoredUser(): UserDto | null {
+  try {
+    const raw = localStorage.getItem('user')
+    return raw ? (JSON.parse(raw) as UserDto) : null
+  } catch {
+    return null
+  }
+}
+
 export default function Header() {
   const [isOpen, setIsOpen] = useState(false)
+  const [user, setUser] = useState<UserDto | null>(getStoredUser)
+  const navigate = useNavigate()
+
+  function handleLogout() {
+    localStorage.removeItem('user')
+    setUser(null)
+    navigate({ to: '/login' })
+  }
 
   return (
     <>
@@ -57,12 +77,31 @@ export default function Header() {
         </nav>
 
         <div className="ml-auto flex items-center gap-3">
-          <div className="flex items-center gap-2 text-sm text-gray-300">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-bold text-xs">
-              YOU
-            </div>
-            <span className="hidden sm:block">Touchdown Titans</span>
-          </div>
+          {user ? (
+            <>
+              <div className="flex items-center gap-2 text-sm text-gray-300">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-bold text-xs uppercase">
+                  {user.username.slice(0, 2)}
+                </div>
+                <span className="hidden sm:block">{user.username}</span>
+              </div>
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-300 hover:text-white hover:bg-gray-700 rounded-lg transition-colors"
+              >
+                <LogOut size={15} />
+                <span className="hidden sm:block">Logout</span>
+              </button>
+            </>
+          ) : (
+            <Link
+              to="/login"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-300 hover:text-white hover:bg-gray-700 rounded-lg transition-colors"
+            >
+              <LogIn size={15} />
+              <span className="hidden sm:block">Login</span>
+            </Link>
+          )}
         </div>
       </header>
 
@@ -117,15 +156,33 @@ export default function Header() {
         </nav>
 
         <div className="p-4 border-t border-gray-700">
-          <div className="flex items-center gap-3 p-3 rounded-lg bg-gray-800">
-            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-bold text-xs">
-              YOU
+          {user ? (
+            <div className="flex items-center gap-3 p-3 rounded-lg bg-gray-800">
+              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-bold text-xs uppercase">
+                {user.username.slice(0, 2)}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-white truncate">{user.username}</p>
+                <p className="text-xs text-gray-400 truncate">{user.email}</p>
+              </div>
+              <button
+                onClick={handleLogout}
+                className="p-2 hover:bg-gray-700 rounded-lg transition-colors text-gray-400 hover:text-white"
+                aria-label="Logout"
+              >
+                <LogOut size={16} />
+              </button>
             </div>
-            <div>
-              <p className="text-sm font-semibold text-white">Touchdown Titans</p>
-              <p className="text-xs text-gray-400">Week 15 · 10-3</p>
-            </div>
-          </div>
+          ) : (
+            <Link
+              to="/login"
+              onClick={() => setIsOpen(false)}
+              className="flex items-center gap-3 p-3 rounded-lg bg-gray-800 text-gray-300 hover:text-white hover:bg-gray-700 transition-colors"
+            >
+              <LogIn size={18} />
+              <span className="text-sm font-medium">Login</span>
+            </Link>
+          )}
         </div>
       </aside>
     </>

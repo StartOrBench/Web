@@ -29,6 +29,7 @@ function LoginPage() {
       return
     }
 
+    localStorage.setItem('user', JSON.stringify(user))
     navigate({ to: '/' })
   }
 
