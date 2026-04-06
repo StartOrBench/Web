@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as RegisterRouteImport } from './routes/register'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as PlayersRouteImport } from './routes/players'
 import { Route as NewsRouteImport } from './routes/news'
 import { Route as MyTeamRouteImport } from './routes/my-team'
@@ -20,6 +21,11 @@ import { Route as DemoTableRouteImport } from './routes/demo/table'
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
   path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlayersRoute = PlayersRouteImport.update({
@@ -59,6 +65,7 @@ export interface FileRoutesByFullPath {
   '/my-team': typeof MyTeamRoute
   '/news': typeof NewsRoute
   '/players': typeof PlayersRoute
+  '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/demo/table': typeof DemoTableRoute
 }
@@ -68,6 +75,7 @@ export interface FileRoutesByTo {
   '/my-team': typeof MyTeamRoute
   '/news': typeof NewsRoute
   '/players': typeof PlayersRoute
+  '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/demo/table': typeof DemoTableRoute
 }
@@ -78,6 +86,7 @@ export interface FileRoutesById {
   '/my-team': typeof MyTeamRoute
   '/news': typeof NewsRoute
   '/players': typeof PlayersRoute
+  '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/demo/table': typeof DemoTableRoute
 }
@@ -89,6 +98,7 @@ export interface FileRouteTypes {
     | '/my-team'
     | '/news'
     | '/players'
+    | '/profile'
     | '/register'
     | '/demo/table'
   fileRoutesByTo: FileRoutesByTo
@@ -98,6 +108,7 @@ export interface FileRouteTypes {
     | '/my-team'
     | '/news'
     | '/players'
+    | '/profile'
     | '/register'
     | '/demo/table'
   id:
@@ -107,6 +118,7 @@ export interface FileRouteTypes {
     | '/my-team'
     | '/news'
     | '/players'
+    | '/profile'
     | '/register'
     | '/demo/table'
   fileRoutesById: FileRoutesById
@@ -117,6 +129,7 @@ export interface RootRouteChildren {
   MyTeamRoute: typeof MyTeamRoute
   NewsRoute: typeof NewsRoute
   PlayersRoute: typeof PlayersRoute
+  ProfileRoute: typeof ProfileRoute
   RegisterRoute: typeof RegisterRoute
   DemoTableRoute: typeof DemoTableRoute
 }
@@ -128,6 +141,13 @@ declare module '@tanstack/react-router' {
       path: '/register'
       fullPath: '/register'
       preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/players': {
@@ -181,6 +201,7 @@ const rootRouteChildren: RootRouteChildren = {
   MyTeamRoute: MyTeamRoute,
   NewsRoute: NewsRoute,
   PlayersRoute: PlayersRoute,
+  ProfileRoute: ProfileRoute,
   RegisterRoute: RegisterRoute,
   DemoTableRoute: DemoTableRoute,
 }

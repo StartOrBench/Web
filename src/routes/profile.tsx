@@ -1,0 +1,305 @@
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
+import {
+  User,
+  Mail,
+  Pencil,
+  Check,
+  X,
+  Trophy,
+  TrendingUp,
+  TrendingDown,
+  Minus,
+  CalendarDays,
+  Users,
+} from 'lucide-react'
+import type { UserDto } from '@/lib/api'
+import { dummyUserLeagues } from '@/data/dummy'
+
+export const Route = createFileRoute('/profile')({
+  component: ProfilePage,
+})
+
+function getStoredUser(): UserDto | null {
+  try {
+    const raw = localStorage.getItem('user')
+    return raw ? (JSON.parse(raw) as UserDto) : null
+  } catch {
+    return null
+  }
+}
+
+const scoringBadgeColors: Record<string, string> = {
+  PPR: 'bg-green-500/10 text-green-400 border-green-500/20',
+  'Half-PPR': 'bg-blue-500/10 text-blue-400 border-blue-500/20',
+  Standard: 'bg-orange-500/10 text-orange-400 border-orange-500/20',
+}
+
+const platformColors: Record<string, string> = {
+  Sleeper: 'bg-purple-500/10 text-purple-400',
+  ESPN: 'bg-red-500/10 text-red-400',
+  Yahoo: 'bg-violet-500/10 text-violet-400',
+}
+
+function rankSuffix(n: number) {
+  if (n % 100 >= 11 && n % 100 <= 13) return `${n}th`
+  switch (n % 10) {
+    case 1: return `${n}st`
+    case 2: return `${n}nd`
+    case 3: return `${n}rd`
+    default: return `${n}th`
+  }
+}
+
+export default function ProfilePage() {
+  const navigate = useNavigate()
+  const [user, setUser] = useState<UserDto | null>(getStoredUser)
+  const [editing, setEditing] = useState(false)
+  const [form, setForm] = useState({
+    firstName: user?.firstName ?? '',
+    lastName: user?.lastName ?? '',
+    username: user?.username ?? '',
+    email: user?.email ?? '',
+  })
+
+  if (!user) {
+    navigate({ to: '/login' })
+    return null
+  }
+
+  const initials = `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase()
+
+  function handleSave() {
+    const updated = { ...user!, ...form }
+    localStorage.setItem('user', JSON.stringify(updated))
+    setUser(updated)
+    setEditing(false)
+  }
+
+  function handleCancel() {
+    setForm({
+      firstName: user!.firstName,
+      lastName: user!.lastName,
+      username: user!.username,
+      email: user!.email,
+    })
+    setEditing(false)
+  }
+
+  function set(field: keyof typeof form) {
+    return (e: React.ChangeEvent<HTMLInputElement>) =>
+      setForm((prev) => ({ ...prev, [field]: e.target.value }))
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-950 p-4 md:p-8 max-w-4xl mx-auto">
+
+      {/* ── Profile Info ─────────────────────────────────────────── */}
+      <div className="bg-gray-800 border border-gray-700 rounded-2xl p-6 mb-6 shadow-lg">
+        <div className="flex items-start justify-between mb-6">
+          <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wide flex items-center gap-2">
+            <User size={14} />
+            Profile
+          </h2>
+          {!editing ? (
+            <button
+              onClick={() => setEditing(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-300 hover:text-white bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
+            >
+              <Pencil size={14} />
+              Edit
+            </button>
+          ) : (
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleCancel}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-400 hover:text-white bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
+              >
+                <X size={14} />
+                Cancel
+              </button>
+              <button
+                onClick={handleSave}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-green-600 hover:bg-green-500 rounded-lg transition-colors"
+              >
+                <Check size={14} />
+                Save
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-col sm:flex-row items-start gap-6">
+          {/* Avatar */}
+          <div className="flex-shrink-0 w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-black text-2xl shadow-lg">
+            {initials || <User size={32} />}
+          </div>
+
+          {/* Fields */}
+          <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field
+              label="First Name"
+              value={editing ? form.firstName : user.firstName}
+              editing={editing}
+              onChange={set('firstName')}
+            />
+            <Field
+              label="Last Name"
+              value={editing ? form.lastName : user.lastName}
+              editing={editing}
+              onChange={set('lastName')}
+            />
+            <Field
+              label="Username"
+              value={editing ? form.username : user.username}
+              editing={editing}
+              onChange={set('username')}
+              icon={<User size={13} className="text-gray-500" />}
+            />
+            <Field
+              label="Email"
+              value={editing ? form.email : user.email}
+              editing={editing}
+              onChange={set('email')}
+              type="email"
+              icon={<Mail size={13} className="text-gray-500" />}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* ── My Leagues ───────────────────────────────────────────── */}
+      <div>
+        <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wide flex items-center gap-2 mb-4">
+          <Trophy size={14} />
+          My Teams
+          <span className="ml-auto text-gray-600 normal-case font-normal">2025 Season</span>
+        </h2>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {dummyUserLeagues.map((league) => {
+            const isBye = league.currentOpponent === 'Bye Week'
+            const winning = league.myCurrentScore > league.opponentCurrentScore
+            const tied = league.myCurrentScore === league.opponentCurrentScore
+
+            return (
+              <div
+                key={league.leagueId}
+                className="bg-gray-800 border border-gray-700 rounded-2xl p-5 shadow-lg hover:border-gray-600 transition-colors flex flex-col gap-4"
+              >
+                {/* Header row */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-bold text-white truncate">{league.teamName}</p>
+                    <p className="text-sm text-gray-400 truncate">{league.leagueName}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${scoringBadgeColors[league.scoringType]}`}>
+                      {league.scoringType}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Stats row */}
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="bg-gray-900 rounded-xl p-2">
+                    <p className="text-xs text-gray-500 mb-0.5">Record</p>
+                    <p className="text-sm font-bold text-white">{league.wins}-{league.losses}</p>
+                  </div>
+                  <div className="bg-gray-900 rounded-xl p-2">
+                    <p className="text-xs text-gray-500 mb-0.5">Rank</p>
+                    <p className="text-sm font-bold text-white">{rankSuffix(league.rank)}</p>
+                  </div>
+                  <div className="bg-gray-900 rounded-xl p-2">
+                    <p className="text-xs text-gray-500 mb-0.5">Pts For</p>
+                    <p className="text-sm font-bold text-white">{league.pointsFor.toFixed(0)}</p>
+                  </div>
+                </div>
+
+                {/* Current matchup */}
+                <div className="bg-gray-900 rounded-xl p-3">
+                  <p className="text-xs text-gray-500 mb-2 flex items-center gap-1">
+                    <CalendarDays size={11} />
+                    Week 15 Matchup
+                  </p>
+                  {isBye ? (
+                    <div className="flex items-center gap-2 text-gray-400 text-sm">
+                      <Minus size={14} />
+                      <span>Bye Week</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5">
+                        {!tied && (winning
+                          ? <TrendingUp size={14} className="text-green-400 flex-shrink-0" />
+                          : <TrendingDown size={14} className="text-red-400 flex-shrink-0" />
+                        )}
+                        <span className={`text-sm font-black ${
+                          tied ? 'text-gray-300' : winning ? 'text-green-400' : 'text-red-400'
+                        }`}>
+                          {league.myCurrentScore.toFixed(1)}
+                        </span>
+                      </div>
+                      <span className="text-xs text-gray-600 font-bold px-2">vs</span>
+                      <div className="text-right min-w-0">
+                        <span className="text-sm font-bold text-gray-300">{league.opponentCurrentScore.toFixed(1)}</span>
+                        <p className="text-xs text-gray-500 truncate">{league.currentOpponent}</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Footer */}
+                <div className="flex items-center justify-between pt-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className={`text-xs font-medium px-2 py-0.5 rounded-md ${platformColors[league.platform] ?? 'bg-gray-700 text-gray-400'}`}>
+                      {league.platform}
+                    </span>
+                    <span className="flex items-center gap-1 text-xs text-gray-500">
+                      <Users size={11} />
+                      {league.numTeams} teams
+                    </span>
+                  </div>
+                  <span className="text-xs text-gray-600">{league.season}</span>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Reusable field component ─────────────────────────────────────────────────
+
+interface FieldProps {
+  label: string
+  value: string
+  editing: boolean
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
+  type?: string
+  icon?: React.ReactNode
+}
+
+function Field({ label, value, editing, onChange, type = 'text', icon }: FieldProps) {
+  return (
+    <div>
+      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">{label}</p>
+      {editing ? (
+        <input
+          type={type}
+          value={value}
+          onChange={onChange}
+          required
+          className="w-full px-3 py-2 bg-gray-900 border border-gray-600 rounded-lg text-white text-sm focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-colors"
+        />
+      ) : (
+        <div className="flex items-center gap-2 text-sm text-white">
+          {icon}
+          <span>{value || <span className="text-gray-500 italic">—</span>}</span>
+        </div>
+      )}
+    </div>
+  )
+}

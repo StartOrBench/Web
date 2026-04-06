@@ -285,6 +285,102 @@ export const dummyTopPerformers: TopPerformer[] = [
   { rank: 5, playerName: 'Derrick Henry', position: 'RB', teamKey: 'BAL', points: 31.8, headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3054245.png' },
 ]
 
+// ─── User League Teams ───────────────────────────────────────────────────────
+
+export interface UserLeagueTeam {
+  leagueId: string
+  leagueName: string
+  season: number
+  scoringType: 'PPR' | 'Half-PPR' | 'Standard'
+  platform: string
+  numTeams: number
+  teamName: string
+  rank: number
+  wins: number
+  losses: number
+  ties: number
+  pointsFor: number
+  pointsAgainst: number
+  currentOpponent: string
+  myCurrentScore: number
+  opponentCurrentScore: number
+}
+
+export const dummyUserLeagues: UserLeagueTeam[] = [
+  {
+    leagueId: 'l1',
+    leagueName: 'The Gridiron Gang',
+    season: 2025,
+    scoringType: 'PPR',
+    platform: 'Sleeper',
+    numTeams: 10,
+    teamName: 'Touchdown Titans',
+    rank: 2,
+    wins: 10,
+    losses: 3,
+    ties: 0,
+    pointsFor: 1798.6,
+    pointsAgainst: 1612.8,
+    currentOpponent: 'Red Zone Rangers',
+    myCurrentScore: 142.8,
+    opponentCurrentScore: 131.4,
+  },
+  {
+    leagueId: 'l2',
+    leagueName: 'Office League 2025',
+    season: 2025,
+    scoringType: 'Half-PPR',
+    platform: 'ESPN',
+    numTeams: 12,
+    teamName: 'Mahomes Magic',
+    rank: 5,
+    wins: 7,
+    losses: 6,
+    ties: 0,
+    pointsFor: 1423.2,
+    pointsAgainst: 1489.0,
+    currentOpponent: 'The Blitz Boyz',
+    myCurrentScore: 98.4,
+    opponentCurrentScore: 104.1,
+  },
+  {
+    leagueId: 'l3',
+    leagueName: 'Redraft Royale',
+    season: 2025,
+    scoringType: 'Standard',
+    platform: 'Yahoo',
+    numTeams: 8,
+    teamName: 'Fourth & Forever',
+    rank: 1,
+    wins: 11,
+    losses: 2,
+    ties: 0,
+    pointsFor: 1654.9,
+    pointsAgainst: 1320.5,
+    currentOpponent: 'Bye Week',
+    myCurrentScore: 0,
+    opponentCurrentScore: 0,
+  },
+  {
+    leagueId: 'l4',
+    leagueName: 'Dynasty Bros 2025',
+    season: 2025,
+    scoringType: 'PPR',
+    platform: 'Sleeper',
+    numTeams: 14,
+    teamName: 'The Algorithm',
+    rank: 8,
+    wins: 5,
+    losses: 8,
+    ties: 0,
+    pointsFor: 1198.4,
+    pointsAgainst: 1401.7,
+    currentOpponent: 'Waiver Wire Warriors',
+    myCurrentScore: 61.2,
+    opponentCurrentScore: 87.9,
+  },
+]
+
 // ─── Team colors map ─────────────────────────────────────────────────────────
 
 export const teamColors: Record<string, { primary: string; secondary: string }> = {
