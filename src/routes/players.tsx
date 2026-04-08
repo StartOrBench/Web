@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 
 import { searchPlayersByName, type NflPlayer } from '@/lib/api'
+import { teamColors } from '@/data/dummy'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 
@@ -103,7 +104,15 @@ function PlayerDetailPanel({
             <h3 className="text-xl font-black text-white">{player.fullName}</h3>
             <div className="flex items-center gap-2 mt-1">
               <PositionBadge position={player.position} />
-              <span className="text-sm text-gray-400">#{player.number} · {player.teamKey}</span>
+              <span className="text-sm text-gray-400">
+                #{player.number} ·{' '}
+                <span
+                  className="font-semibold"
+                  style={{ color: teamColors[player.teamKey]?.primary ?? '#9ca3af' }}
+                >
+                  {player.teamKey}
+                </span>
+              </span>
             </div>
             <span
               className={`inline-block mt-2 text-xs px-2 py-0.5 rounded font-medium ${
@@ -434,7 +443,12 @@ function PlayersPage() {
                           <td className="px-4 py-3">
                             <PositionBadge position={player.position} />
                           </td>
-                          <td className="px-4 py-3 text-gray-300 font-mono text-xs">{player.teamKey}</td>
+                          <td
+                            className="px-4 py-3 font-mono text-xs font-semibold"
+                            style={{ color: teamColors[player.teamKey]?.primary ?? '#d1d5db' }}
+                          >
+                            {player.teamKey}
+                          </td>
                           <td className="px-4 py-3 hidden sm:table-cell">
                             <span
                               className={`text-xs font-medium px-2 py-0.5 rounded ${

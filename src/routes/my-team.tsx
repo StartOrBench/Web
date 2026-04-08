@@ -14,7 +14,7 @@ import {
 
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
-import { dummyMyTeam, type MyTeamPlayer } from '@/data/dummy'
+import { dummyMyTeam, teamColors, type MyTeamPlayer } from '@/data/dummy'
 
 export const Route = createFileRoute('/my-team')({
   component: MyTeamPage,
@@ -104,7 +104,12 @@ function PlayerCard({
         <p className="text-sm font-semibold text-white truncate">{player.name}</p>
         <div className="flex items-center gap-1.5 mt-0.5">
           <PositionBadge position={player.position} />
-          <span className="text-xs text-gray-500">{player.teamKey}</span>
+          <span
+                className="text-xs font-semibold"
+                style={{ color: teamColors[player.teamKey]?.primary ?? '#6b7280' }}
+              >
+                {player.teamKey}
+              </span>
         </div>
       </div>
       <div className="flex flex-col items-end gap-1 flex-shrink-0">
@@ -231,7 +236,12 @@ function PlayerSidebar({
         <h2 className="text-lg font-black text-white">{player.name}</h2>
         <div className="flex items-center gap-2 mt-1">
           <PositionBadge position={player.position} />
-          <span className="text-sm text-gray-400">{player.teamName}</span>
+          <span
+              className="text-sm font-medium"
+              style={{ color: teamColors[player.teamKey]?.primary ?? '#9ca3af' }}
+            >
+              {player.teamName}
+            </span>
         </div>
         <div className={`flex items-center gap-1 mt-2 ${color}`}>
           <StatusIcon size={14} />
