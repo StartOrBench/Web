@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 
 import { searchPlayersByName, type NflPlayer } from '@/lib/api'
-import { teamColors } from '@/data/dummy'
+import { getTeamBadgeStyle } from '@/data/dummy'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 
@@ -104,15 +104,12 @@ function PlayerDetailPanel({
             <h3 className="text-xl font-black text-white">{player.fullName}</h3>
             <div className="flex items-center gap-2 mt-1">
               <PositionBadge position={player.position} />
-              <span className="text-sm text-gray-400">
-                #{player.number} ·{' '}
-                <span
-                  className="font-semibold"
-                  style={{ color: teamColors[player.teamKey]?.primary ?? '#9ca3af' }}
-                >
+              <div className="flex items-center gap-2 mt-1">
+                <span className="text-sm text-gray-400">#{player.number}</span>
+                <span className="text-xs font-semibold font-mono px-1.5 py-0.5 rounded" style={getTeamBadgeStyle(player.teamKey)}>
                   {player.teamKey}
                 </span>
-              </span>
+              </div>
             </div>
             <span
               className={`inline-block mt-2 text-xs px-2 py-0.5 rounded font-medium ${
@@ -443,11 +440,10 @@ function PlayersPage() {
                           <td className="px-4 py-3">
                             <PositionBadge position={player.position} />
                           </td>
-                          <td
-                            className="px-4 py-3 font-mono text-xs font-semibold"
-                            style={{ color: teamColors[player.teamKey]?.primary ?? '#d1d5db' }}
-                          >
-                            {player.teamKey}
+                          <td className="px-4 py-3">
+                            <span className="text-xs font-semibold font-mono px-1.5 py-0.5 rounded" style={getTeamBadgeStyle(player.teamKey)}>
+                              {player.teamKey}
+                            </span>
                           </td>
                           <td className="px-4 py-3 hidden sm:table-cell">
                             <span

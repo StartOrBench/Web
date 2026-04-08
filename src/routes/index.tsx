@@ -31,6 +31,7 @@ import {
   dummyMyTeam,
   dummyTransactions,
   dummyTopPerformers,
+  getTeamBadgeStyle,
 } from '@/data/dummy'
 
 export const Route = createFileRoute('/')({
@@ -257,7 +258,9 @@ function TopPerformersWidget() {
               <p className="text-sm font-semibold text-white truncate">{p.playerName}</p>
               <div className="flex items-center gap-1 mt-0.5">
                 <PositionBadge position={p.position} />
-                <span className="text-xs text-gray-500">{p.teamKey}</span>
+                <span className="text-xs font-semibold px-1.5 py-0.5 rounded" style={getTeamBadgeStyle(p.teamKey)}>
+                  {p.teamKey}
+                </span>
               </div>
             </div>
             <span className="text-sm font-bold text-green-400 flex-shrink-0">{p.points}</span>
@@ -308,7 +311,9 @@ function MyLineupWidget() {
                 <p className="text-sm font-semibold text-white truncate">{player.name}</p>
                 <div className="flex items-center gap-1">
                   <PositionBadge position={player.position} />
-                  <span className="text-xs text-gray-500">{player.teamKey}</span>
+                  <span className="text-xs font-semibold px-1.5 py-0.5 rounded" style={getTeamBadgeStyle(player.teamKey)}>
+                    {player.teamKey}
+                  </span>
                 </div>
               </div>
               <StatusIcon size={14} className={`flex-shrink-0 ${color}`} />
@@ -357,7 +362,9 @@ function TransactionsWidget() {
                 <p className="text-sm font-semibold text-white truncate">{tx.playerName}</p>
                 <div className="flex items-center gap-1">
                   <PositionBadge position={tx.position} />
-                  <span className="text-xs text-gray-500">{tx.teamKey}</span>
+                  <span className="text-xs font-semibold px-1.5 py-0.5 rounded" style={getTeamBadgeStyle(tx.teamKey)}>
+                    {tx.teamKey}
+                  </span>
                 </div>
               </div>
               <div className="text-right flex-shrink-0">
