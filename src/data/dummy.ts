@@ -383,6 +383,33 @@ export const dummyUserLeagues: UserLeagueTeam[] = [
 
 // ─── Team colors map ─────────────────────────────────────────────────────────
 
+function hexLuminance(hex: string): number {
+  const h = hex.replace('#', '')
+  const r = parseInt(h.slice(0, 2), 16) / 255
+  const g = parseInt(h.slice(2, 4), 16) / 255
+  const b = parseInt(h.slice(4, 6), 16) / 255
+  return 0.299 * r + 0.587 * g + 0.114 * b
+}
+
+/** Returns inline styles for a team badge pill, choosing a readable text color. */
+export function getTeamBadgeStyle(teamKey: string): { color: string; backgroundColor: string; border: string } {
+  const colors = teamColors[teamKey]
+  if (!colors) {
+    return { color: '#9ca3af', backgroundColor: '#37415126', border: '1px solid #3741514D' }
+  }
+  const primaryLum = hexLuminance(colors.primary)
+  const secondaryLum = hexLuminance(colors.secondary)
+  const textColor =
+    primaryLum >= 0.2 ? colors.primary
+    : secondaryLum >= 0.2 ? colors.secondary
+    : '#e5e7eb'
+  return {
+    color: textColor,
+    backgroundColor: colors.primary + '26',
+    border: `1px solid ${colors.primary}4D`,
+  }
+}
+
 export const teamColors: Record<string, { primary: string; secondary: string }> = {
   KC: { primary: '#E31837', secondary: '#FFB81C' },
   SF: { primary: '#AA0000', secondary: '#B3995D' },
