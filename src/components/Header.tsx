@@ -10,6 +10,7 @@ import {
   Trophy,
   LogIn,
   LogOut,
+  Plus,
 } from 'lucide-react'
 import type { UserDto } from '@/lib/api'
 
@@ -79,6 +80,13 @@ export default function Header() {
         <div className="ml-auto flex items-center gap-3">
           {user ? (
             <>
+              <Link
+                to="/create-league"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-green-400 hover:text-white bg-green-600/20 hover:bg-green-600 border border-green-600/40 rounded-lg transition-colors"
+              >
+                <Plus size={15} />
+                <span className="hidden sm:block">New League</span>
+              </Link>
               <Link
                 to="/profile"
                 className="flex items-center gap-2 text-sm text-gray-300 hover:text-white transition-colors"
@@ -156,6 +164,18 @@ export default function Header() {
               <span className="font-medium">{label}</span>
             </Link>
           ))}
+          <Link
+            to="/create-league"
+            onClick={() => setIsOpen(false)}
+            className="flex items-center gap-3 p-3 rounded-lg text-green-400 hover:text-white bg-green-600/10 hover:bg-green-600 border border-green-600/30 transition-colors"
+            activeProps={{
+              className:
+                'flex items-center gap-3 p-3 rounded-lg text-white bg-green-600 transition-colors',
+            }}
+          >
+            <Plus size={20} />
+            <span className="font-medium">New League</span>
+          </Link>
         </nav>
 
         <div className="p-4 border-t border-gray-700">

@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import {
   User,
@@ -12,6 +12,7 @@ import {
   Minus,
   CalendarDays,
   Users,
+  Plus,
 } from 'lucide-react'
 import type { UserDto } from '@/lib/api'
 import { dummyUserLeagues } from '@/data/dummy'
@@ -170,11 +171,22 @@ export default function ProfilePage() {
 
       {/* ── My Leagues ───────────────────────────────────────────── */}
       <div>
-        <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wide flex items-center gap-2 mb-4">
-          <Trophy size={14} />
-          My Teams
-          <span className="ml-auto text-gray-600 normal-case font-normal">2025 Season</span>
-        </h2>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wide flex items-center gap-2">
+            <Trophy size={14} />
+            My Teams
+          </h2>
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-gray-600">2025 Season</span>
+            <Link
+              to="/create-league"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-green-600 hover:bg-green-500 rounded-lg transition-colors"
+            >
+              <Plus size={14} />
+              New League
+            </Link>
+          </div>
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {dummyUserLeagues.map((league) => {
