@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 
 import { searchPlayersByName, type NflPlayer } from '@/lib/api'
-import { getTeamBadgeStyle } from '@/data/dummy'
+import { getTeamBadgeStyle, dummyMyTeam } from '@/data/dummy'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 
@@ -27,8 +27,16 @@ export const Route = createFileRoute('/players')({
 
 type SortKey = 'fullName' | 'position' | 'teamKey' | 'experience' | 'weight'
 type SortDir = 'asc' | 'desc'
+type AvailFilter = 'all' | 'available' | 'rostered'
 
 const POSITIONS = ['All', 'QB', 'RB', 'WR', 'TE', 'K', 'DEF', 'OL', 'DL', 'LB', 'DB']
+
+const NFL_TEAM_KEYS = [
+  'ARI', 'ATL', 'BAL', 'BUF', 'CAR', 'CHI', 'CIN', 'CLE',
+  'DAL', 'DEN', 'DET', 'GB',  'HOU', 'IND', 'JAX', 'KC',
+  'LA',  'LAC', 'LV',  'MIA', 'MIN', 'NE',  'NO',  'NYG',
+  'NYJ', 'PHI', 'PIT', 'SEA', 'SF',  'TB',  'TEN', 'WAS',
+]
 
 function useDebounce<T>(value: T, delay: number): T {
   const [debouncedValue, setDebouncedValue] = useState(value)
@@ -182,6 +190,8 @@ function PlayersPage() {
   const [hasSearched, setHasSearched] = useState(false)
   const [selectedPlayer, setSelectedPlayer] = useState<NflPlayer | null>(null)
   const [posFilter, setPosFilter] = useState('All')
+  const [teamFilter, setTeamFilter] = useState('All')
+  const [availFilter, setAvailFilter] = useState<AvailFilter>('all')
   const [sortKey, setSortKey] = useState<SortKey>('fullName')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
 
@@ -227,8 +237,16 @@ function PlayersPage() {
     }
   }, [debouncedQuery])
 
+  const rosteredNames = new Set(dummyMyTeam.map((p) => p.name))
+
   const filteredPlayers = players
     .filter((p) => posFilter === 'All' || p.position === posFilter)
+    .filter((p) => teamFilter === 'All' || p.teamKey === teamFilter)
+    .filter((p) => {
+      if (availFilter === 'all') return true
+      const isRostered = rosteredNames.has(p.fullName)
+      return availFilter === 'rostered' ? isRostered : !isRostered
+    })
     .sort((a, b) => {
       const mul = sortDir === 'asc' ? 1 : -1
       if (sortKey === 'fullName') return mul * a.fullName.localeCompare(b.fullName)
@@ -246,7 +264,7 @@ function PlayersPage() {
         <div className="bg-gray-900 border-b border-gray-700 px-4 sm:px-6 py-4">
           <h1 className="text-2xl font-black text-white mb-1">Players</h1>
           <p className="text-sm text-gray-400">
-            Search NFL players by name — powered by the StartOrBench API
+            Search NFL players by name, then filter by position, team, or availability
           </p>
 
           {/* Search input */}
@@ -277,13 +295,19 @@ function PlayersPage() {
             )}
           </div>
 
-          {/* Position filter pills */}
-          {hasSearched && players.length > 0 && (
-            <div className="flex gap-2 mt-3 overflow-x-auto pb-1 items-center">
+          {/* Filter bar - always visible */}
+          <div className="mt-3 space-y-2">
+            {/* Position pills */}
+            <div className="flex gap-2 overflow-x-auto pb-1 items-center">
               <Filter size={13} className="text-gray-500 flex-shrink-0" />
               {POSITIONS.map((pos) => {
-                const count = pos === 'All' ? players.length : players.filter((p) => p.position === pos).length
-                if (pos !== 'All' && count === 0) return null
+                const count =
+                  hasSearched && !loading
+                    ? pos === 'All'
+                      ? players.length
+                      : players.filter((p) => p.position === pos).length
+                    : null
+                if (hasSearched && !loading && pos !== 'All' && count === 0) return null
                 return (
                   <button
                     key={pos}
@@ -294,12 +318,60 @@ function PlayersPage() {
                         : 'bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-white'
                     }`}
                   >
-                    {pos} {pos !== 'All' && <span className="opacity-60">({count})</span>}
+                    {pos}
+                    {count !== null && pos !== 'All' && (
+                      <span className="opacity-60"> ({count})</span>
+                    )}
                   </button>
                 )
               })}
             </div>
-          )}
+
+            {/* Team + Availability + clear */}
+            <div className="flex items-center gap-3 flex-wrap">
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-gray-500 flex-shrink-0">Team</span>
+                <select
+                  value={teamFilter}
+                  onChange={(e) => setTeamFilter(e.target.value)}
+                  className="text-xs bg-gray-800 border border-gray-600 rounded-lg px-2 py-1.5 text-white focus:outline-none focus:ring-1 focus:ring-green-500 cursor-pointer"
+                >
+                  <option value="All">All Teams</option>
+                  {NFL_TEAM_KEYS.map((key) => (
+                    <option key={key} value={key}>{key}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-gray-500 flex-shrink-0">Availability</span>
+                <div className="flex rounded-lg overflow-hidden border border-gray-600">
+                  {(['all', 'available', 'rostered'] as AvailFilter[]).map((opt) => (
+                    <button
+                      key={opt}
+                      onClick={() => setAvailFilter(opt)}
+                      className={`px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                        availFilter === opt
+                          ? 'bg-green-600 text-white'
+                          : 'bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-white'
+                      }`}
+                    >
+                      {opt === 'all' ? 'All' : opt === 'available' ? 'Available' : 'My Roster'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {(posFilter !== 'All' || teamFilter !== 'All' || availFilter !== 'all') && (
+                <button
+                  onClick={() => { setPosFilter('All'); setTeamFilter('All'); setAvailFilter('all') }}
+                  className="flex items-center gap-1 text-xs text-gray-400 hover:text-white transition-colors"
+                >
+                  <X size={12} /> Clear filters
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* Content area */}
@@ -359,8 +431,11 @@ function PlayersPage() {
               </div>
               <h2 className="text-lg font-semibold text-gray-300 mb-2">No players found</h2>
               <p className="text-sm text-gray-500">
-                No results for "<span className="text-white">{query}</span>"{posFilter !== 'All' ? ` with position ${posFilter}` : ''}.
-                Try a different search.
+                No results for "<span className="text-white">{query}</span>"
+                {posFilter !== 'All' ? ` · ${posFilter}` : ''}
+                {teamFilter !== 'All' ? ` · ${teamFilter}` : ''}
+                {availFilter !== 'all' ? ` · ${availFilter === 'rostered' ? 'My Roster' : 'Available'}` : ''}.
+                Try a different search or clear the filters.
               </p>
             </div>
           )}
@@ -373,6 +448,8 @@ function PlayersPage() {
                   <span className="text-white font-semibold">{filteredPlayers.length}</span> result
                   {filteredPlayers.length !== 1 ? 's' : ''}
                   {posFilter !== 'All' ? ` · ${posFilter}` : ''}
+                  {teamFilter !== 'All' ? ` · ${teamFilter}` : ''}
+                  {availFilter !== 'all' ? ` · ${availFilter === 'rostered' ? 'My Roster' : 'Available'}` : ''}
                 </p>
               </div>
               <div className="overflow-x-auto rounded-xl border border-gray-700">
