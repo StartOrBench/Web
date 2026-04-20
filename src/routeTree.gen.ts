@@ -49,14 +49,14 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const CreateLeagueRoute = CreateLeagueRouteImport.update({
   id: '/create-league',
   path: '/create-league',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DemoTableRoute = DemoTableRouteImport.update({
@@ -67,83 +67,83 @@ const DemoTableRoute = DemoTableRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/create-league': typeof CreateLeagueRoute
   '/login': typeof LoginRoute
   '/my-team': typeof MyTeamRoute
   '/news': typeof NewsRoute
   '/players': typeof PlayersRoute
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
-  '/create-league': typeof CreateLeagueRoute
   '/demo/table': typeof DemoTableRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/create-league': typeof CreateLeagueRoute
   '/login': typeof LoginRoute
   '/my-team': typeof MyTeamRoute
   '/news': typeof NewsRoute
   '/players': typeof PlayersRoute
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
-  '/create-league': typeof CreateLeagueRoute
   '/demo/table': typeof DemoTableRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/create-league': typeof CreateLeagueRoute
   '/login': typeof LoginRoute
   '/my-team': typeof MyTeamRoute
   '/news': typeof NewsRoute
   '/players': typeof PlayersRoute
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
-  '/create-league': typeof CreateLeagueRoute
   '/demo/table': typeof DemoTableRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/create-league'
     | '/login'
     | '/my-team'
     | '/news'
     | '/players'
     | '/profile'
     | '/register'
-    | '/create-league'
     | '/demo/table'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/create-league'
     | '/login'
     | '/my-team'
     | '/news'
     | '/players'
     | '/profile'
     | '/register'
-    | '/create-league'
     | '/demo/table'
   id:
     | '__root__'
     | '/'
+    | '/create-league'
     | '/login'
     | '/my-team'
     | '/news'
     | '/players'
     | '/profile'
     | '/register'
-    | '/create-league'
     | '/demo/table'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CreateLeagueRoute: typeof CreateLeagueRoute
   LoginRoute: typeof LoginRoute
   MyTeamRoute: typeof MyTeamRoute
   NewsRoute: typeof NewsRoute
   PlayersRoute: typeof PlayersRoute
   ProfileRoute: typeof ProfileRoute
   RegisterRoute: typeof RegisterRoute
-  CreateLeagueRoute: typeof CreateLeagueRoute
   DemoTableRoute: typeof DemoTableRoute
 }
 
@@ -191,18 +191,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/create-league': {
       id: '/create-league'
       path: '/create-league'
       fullPath: '/create-league'
       preLoaderRoute: typeof CreateLeagueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/demo/table': {
@@ -217,13 +217,13 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CreateLeagueRoute: CreateLeagueRoute,
   LoginRoute: LoginRoute,
   MyTeamRoute: MyTeamRoute,
   NewsRoute: NewsRoute,
   PlayersRoute: PlayersRoute,
   ProfileRoute: ProfileRoute,
   RegisterRoute: RegisterRoute,
-  CreateLeagueRoute: CreateLeagueRoute,
   DemoTableRoute: DemoTableRoute,
 }
 export const routeTree = rootRouteImport
