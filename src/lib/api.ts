@@ -53,7 +53,7 @@ export async function loginUser(request: LoginRequest): Promise<UserDto | null> 
 }
 
 export interface NflPlayer {
-  playerId: number
+  playerId: string
   teamKey: string
   number: number
   firstName: string
@@ -92,7 +92,7 @@ export interface NflTeam {
   logoUrl: string
 }
 
-export async function getPlayerById(playerId: number): Promise<NflPlayer | null> {
+export async function getPlayerById(playerId: string): Promise<NflPlayer | null> {
   try {
     const res = await fetch(`${BASE_URL}/players/${playerId}`)
     if (res.status === 404) return null
