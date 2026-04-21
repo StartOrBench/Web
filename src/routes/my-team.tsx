@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import {
   CheckCircle2,
   AlertCircle,
@@ -10,11 +10,27 @@ import {
   GripVertical,
   RotateCcw,
   Info,
+  Loader2,
 } from 'lucide-react'
 
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 import { dummyMyTeam, getTeamBadgeStyle, type MyTeamPlayer } from '@/data/dummy'
+import {
+  getFantasyTeamsByUser,
+  getFantasyRosterByTeam,
+  getPlayerById,
+  type UserDto,
+} from '@/lib/api'
+
+function getStoredUser(): UserDto | null {
+  try {
+    const raw = localStorage.getItem('user')
+    return raw ? (JSON.parse(raw) as UserDto) : null
+  } catch {
+    return null
+  }
+}
 
 export const Route = createFileRoute('/my-team')({
   component: MyTeamPage,
@@ -277,12 +293,113 @@ function PlayerSidebar({
 
 // ─── My Team Page ─────────────────────────────────────────────────────────────
 
+// Slot-assignment heuristic: pick the best matching starter slot for a player
+const STARTER_SLOT_ORDER: Array<{ slot: string; positions: string[] }> = [
+  { slot: 'QB',   positions: ['QB'] },
+  { slot: 'RB1',  positions: ['RB'] },
+  { slot: 'RB2',  positions: ['RB'] },
+  { slot: 'WR1',  positions: ['WR'] },
+  { slot: 'WR2',  positions: ['WR'] },
+  { slot: 'TE',   positions: ['TE'] },
+  { slot: 'FLEX', positions: ['RB', 'WR', 'TE'] },
+  { slot: 'K',    positions: ['K'] },
+  { slot: 'DEF',  positions: ['DEF'] },
+]
+
+function assignSlots(players: MyTeamPlayer[]): MyTeamPlayer[] {
+  const usedSlots = new Set<string>()
+  const starters: MyTeamPlayer[] = []
+  const bench: MyTeamPlayer[] = []
+
+  for (const player of players) {
+    let assigned = false
+    for (const { slot, positions } of STARTER_SLOT_ORDER) {
+      if (!usedSlots.has(slot) && positions.includes(player.position)) {
+        usedSlots.add(slot)
+        starters.push({ ...player, slot, isStarter: true })
+        assigned = true
+        break
+      }
+    }
+    if (!assigned) {
+      bench.push({ ...player, slot: 'BN', isStarter: false })
+    }
+  }
+
+  return [...starters, ...bench]
+}
+
 function MyTeamPage() {
   const [roster, setRoster] = useState<MyTeamPlayer[]>(dummyMyTeam)
+  const [rosterLoading, setRosterLoading] = useState(false)
+  const [teamName, setTeamName] = useState('Touchdown Titans')
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null)
   const [selectedPlayer, setSelectedPlayer] = useState<MyTeamPlayer | null>(null)
   const dragPayload = useRef<string | null>(null)
+
+  // Try to load real roster for the logged-in user's first fantasy team
+  useEffect(() => {
+    const user = getStoredUser()
+    if (!user?.userId) return
+
+    let cancelled = false
+    setRosterLoading(true)
+
+    getFantasyTeamsByUser(user.userId).then(async (teams) => {
+      if (cancelled || teams.length === 0) {
+        if (!cancelled) setRosterLoading(false)
+        return
+      }
+
+      const firstTeam = teams[0]
+      if (!cancelled) setTeamName(firstTeam.teamName)
+
+      const entries = await getFantasyRosterByTeam(firstTeam.userTeamId)
+      if (cancelled || entries.length === 0) {
+        if (!cancelled) setRosterLoading(false)
+        return
+      }
+
+      // Fetch player summary for each roster entry that has a playerId
+      const playerSummaries = await Promise.all(
+        entries.map((entry) =>
+          entry.playerId ? getPlayerById(entry.playerId) : Promise.resolve(null)
+        )
+      )
+
+      if (cancelled) return
+
+      const mapped: MyTeamPlayer[] = entries
+        .flatMap((entry, i) => {
+          const summary = playerSummaries[i]
+          if (!summary) return []
+          const player: MyTeamPlayer = {
+            id: entry.playerId ?? String(entry.id),
+            name: summary.name,
+            position: summary.Position,
+            teamKey: '',           // NflPlayerSummary has no teamKey; use placeholder
+            teamName: '',
+            projectedPoints: Number(summary.projectedPoints ?? 0),
+            lastWeekPoints: Number(summary.previousWeekPoints ?? 0),
+            status: 'active',      // status not in summary DTO
+            headshotUrl: '',       // headshot not in summary DTO
+            isStarter: entry.is_starter,
+            slot: 'BN',            // will be re-assigned by assignSlots
+          }
+          return [player]
+        })
+
+      if (mapped.length > 0) {
+        setRoster(assignSlots(mapped))
+      }
+      setRosterLoading(false)
+    }).catch(() => {
+      if (!cancelled) setRosterLoading(false)
+    })
+
+    return () => { cancelled = true }
+  }, [])
 
   // Map slot keys to players
   const slotToPlayer: Record<string, MyTeamPlayer | undefined> = {}
@@ -369,6 +486,7 @@ function MyTeamPage() {
 
   const resetRoster = () => {
     setRoster(dummyMyTeam)
+    setTeamName('Touchdown Titans')
     setSelectedPlayer(null)
   }
 
@@ -380,7 +498,13 @@ function MyTeamPage() {
           <div>
             <h1 className="text-2xl font-black text-white">My Team</h1>
             <p className="text-sm text-gray-400 mt-0.5">
-              Touchdown Titans · Week 15 · Drag players to swap positions
+              {teamName} · Drag players to swap positions
+              {rosterLoading && (
+                <span className="ml-2 inline-flex items-center gap-1 text-gray-500">
+                  <Loader2 size={12} className="animate-spin" />
+                  Loading roster…
+                </span>
+              )}
             </p>
           </div>
           <div className="flex items-center gap-3 flex-shrink-0">
