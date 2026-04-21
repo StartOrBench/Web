@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState, useRef, useEffect } from 'react'
 import {
   CheckCircle2,
@@ -11,11 +11,12 @@ import {
   RotateCcw,
   Info,
   Loader2,
+  Users,
 } from 'lucide-react'
 
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
-import { dummyMyTeam, getTeamBadgeStyle, type MyTeamPlayer } from '@/data/dummy'
+import { getTeamBadgeStyle, type MyTeamPlayer } from '@/data/dummy'
 import {
   getFantasyTeamsByUser,
   getFantasyRosterByTeam,
@@ -330,9 +331,10 @@ function assignSlots(players: MyTeamPlayer[]): MyTeamPlayer[] {
 }
 
 function MyTeamPage() {
-  const [roster, setRoster] = useState<MyTeamPlayer[]>(dummyMyTeam)
+  const user = getStoredUser()
+  const [roster, setRoster] = useState<MyTeamPlayer[]>([])
   const [rosterLoading, setRosterLoading] = useState(false)
-  const [teamName, setTeamName] = useState('Touchdown Titans')
+  const [teamName, setTeamName] = useState('')
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null)
   const [selectedPlayer, setSelectedPlayer] = useState<MyTeamPlayer | null>(null)
@@ -340,7 +342,6 @@ function MyTeamPage() {
 
   // Try to load real roster for the logged-in user's first fantasy team
   useEffect(() => {
-    const user = getStoredUser()
     if (!user?.userId) return
 
     let cancelled = false
@@ -485,9 +486,28 @@ function MyTeamPage() {
   const totalProjected = starters.reduce((s, p) => s + p.projectedPoints, 0)
 
   const resetRoster = () => {
-    setRoster(dummyMyTeam)
-    setTeamName('Touchdown Titans')
+    setRoster([])
     setSelectedPlayer(null)
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center text-center px-4">
+        <div className="w-20 h-20 rounded-full bg-gray-800 flex items-center justify-center mb-4">
+          <Users size={32} className="text-gray-600" />
+        </div>
+        <h2 className="text-xl font-bold text-white mb-2">Sign in to view your roster</h2>
+        <p className="text-sm text-gray-400 max-w-sm mb-6">
+          Log in to see your fantasy team roster, projected scores, and manage your lineup.
+        </p>
+        <Link
+          to="/login"
+          className="px-5 py-2.5 bg-green-600 hover:bg-green-500 text-white font-semibold rounded-lg transition-colors"
+        >
+          Log In
+        </Link>
+      </div>
+    )
   }
 
   return (
@@ -498,7 +518,7 @@ function MyTeamPage() {
           <div>
             <h1 className="text-2xl font-black text-white">My Team</h1>
             <p className="text-sm text-gray-400 mt-0.5">
-              {teamName} · Drag players to swap positions
+              {teamName || 'My Team'} · Drag players to swap positions
               {rosterLoading && (
                 <span className="ml-2 inline-flex items-center gap-1 text-gray-500">
                   <Loader2 size={12} className="animate-spin" />
