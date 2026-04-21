@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   User,
   Mail,
@@ -13,9 +13,10 @@ import {
   CalendarDays,
   Users,
   Plus,
+  Loader2,
 } from 'lucide-react'
-import type { UserDto } from '@/lib/api'
-import { dummyUserLeagues } from '@/data/dummy'
+import { type UserDto, getFantasyTeamsByUser, getFantasyLeagueById } from '@/lib/api'
+import { dummyUserLeagues, type UserLeagueTeam } from '@/data/dummy'
 
 export const Route = createFileRoute('/profile')({
   component: ProfilePage,
@@ -62,6 +63,57 @@ export default function ProfilePage() {
     username: user?.username ?? '',
     email: user?.email ?? '',
   })
+  const [leagues, setLeagues] = useState<UserLeagueTeam[]>(dummyUserLeagues)
+  const [leaguesLoading, setLeaguesLoading] = useState(false)
+
+  useEffect(() => {
+    if (!user?.userId) return
+    let cancelled = false
+    setLeaguesLoading(true)
+
+    getFantasyTeamsByUser(user.userId).then(async (teams) => {
+      if (cancelled || teams.length === 0) {
+        if (!cancelled) setLeaguesLoading(false)
+        return
+      }
+
+      // Fetch league details for each team
+      const leagueResults = await Promise.all(
+        teams.map((team) => getFantasyLeagueById(team.leagueId))
+      )
+
+      if (cancelled) return
+
+      const mapped: UserLeagueTeam[] = teams.map((team, i) => {
+        const league = leagueResults[i]
+        return {
+          leagueId: String(team.leagueId),
+          leagueName: league?.leagueName ?? `League ${team.leagueId}`,
+          season: league?.season ?? new Date().getFullYear(),
+          scoringType: 'PPR' as const,      // not in API response — keep default
+          platform: 'Sleeper',               // not in API response — keep default
+          numTeams: league?.numTeams ?? 0,
+          teamName: team.teamName,
+          rank: 0,                           // not available without fetching all teams
+          wins: team.wins,
+          losses: team.losses,
+          ties: 0,
+          pointsFor: team.totPoints,
+          pointsAgainst: 0,                  // not in API response
+          currentOpponent: '',               // not in API response
+          myCurrentScore: 0,
+          opponentCurrentScore: 0,
+        }
+      })
+
+      setLeagues(mapped)
+      setLeaguesLoading(false)
+    }).catch(() => {
+      if (!cancelled) setLeaguesLoading(false)
+    })
+
+    return () => { cancelled = true }
+  }, [user?.userId])
 
   if (!user) {
     navigate({ to: '/login' })
@@ -175,6 +227,7 @@ export default function ProfilePage() {
           <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wide flex items-center gap-2">
             <Trophy size={14} />
             My Teams
+            {leaguesLoading && <Loader2 size={13} className="animate-spin text-gray-500" />}
           </h2>
           <div className="flex items-center gap-3">
             <span className="text-sm text-gray-600">2025 Season</span>
@@ -189,7 +242,7 @@ export default function ProfilePage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {dummyUserLeagues.map((league) => {
+          {leagues.map((league) => {
             const isBye = league.currentOpponent === 'Bye Week'
             const winning = league.myCurrentScore > league.opponentCurrentScore
             const tied = league.myCurrentScore === league.opponentCurrentScore
