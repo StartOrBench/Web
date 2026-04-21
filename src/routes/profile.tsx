@@ -67,11 +67,11 @@ export default function ProfilePage() {
   const [leaguesLoading, setLeaguesLoading] = useState(false)
 
   useEffect(() => {
-    if (!user?.userId) return
+    if (!user?.id) return
     let cancelled = false
     setLeaguesLoading(true)
 
-    getFantasyTeamsByUser(user.userId).then(async (teams) => {
+    getFantasyTeamsByUser(user.id).then(async (teams) => {
       if (cancelled || teams.length === 0) {
         if (!cancelled) setLeaguesLoading(false)
         return
@@ -113,7 +113,7 @@ export default function ProfilePage() {
     })
 
     return () => { cancelled = true }
-  }, [user?.userId])
+  }, [user?.id])
 
   if (!user) {
     navigate({ to: '/login' })

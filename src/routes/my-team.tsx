@@ -342,12 +342,12 @@ function MyTeamPage() {
 
   // Try to load real roster for the logged-in user's first fantasy team
   useEffect(() => {
-    if (!user?.userId) return
+    if (!user?.id) return
 
     let cancelled = false
     setRosterLoading(true)
 
-    getFantasyTeamsByUser(user.userId).then(async (teams) => {
+    getFantasyTeamsByUser(user.id).then(async (teams) => {
       if (cancelled || teams.length === 0) {
         if (!cancelled) setRosterLoading(false)
         return
