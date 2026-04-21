@@ -52,6 +52,8 @@ export async function loginUser(request: LoginRequest): Promise<UserDto | null> 
   }
 }
 
+// ─── NFL Players (full data — from getAllActive endpoints) ────────────────────
+
 export interface NflPlayer {
   playerId: string
   teamKey: string
@@ -69,6 +71,20 @@ export interface NflPlayer {
   experience: number
   headshotUrl: string
 }
+
+// ─── NFL Player Summary (from search / findById / team roster endpoints) ─────
+
+export interface NflPlayerSummary {
+  id: string
+  name: string
+  Position: string // capital P — matches the Java record field name
+  avgFantasyPoints: number | null
+  totalFantasyPoints: number | null
+  projectedPoints: number | null
+  previousWeekPoints: number | null
+}
+
+// ─── NFL Teams ────────────────────────────────────────────────────────────────
 
 export interface NflTeam {
   teamKey: string
@@ -92,7 +108,64 @@ export interface NflTeam {
   logoUrl: string
 }
 
-export async function getPlayerById(playerId: string): Promise<NflPlayer | null> {
+// ─── Weekly Stats ─────────────────────────────────────────────────────────────
+
+export interface NflWeeklyLeader {
+  player_id: string
+  fullName: string
+  position: string
+  team: string
+  fantasyPoints: number
+  avgFantasyPoints: number
+  totalFantasyPoints: number
+  prevWeekPoints: number
+}
+
+// ─── Fantasy Leagues ──────────────────────────────────────────────────────────
+
+export interface FantasyLeague {
+  leagueId: number
+  season: number
+  leagueName: string
+  rosterSize: number
+  numTeams: number
+  leagueRules: number | null
+  draftId: number | null
+  createdAt: string | null
+  updatedAt: string | null
+}
+
+// ─── Fantasy Teams ────────────────────────────────────────────────────────────
+
+export interface FantasyTeamInfo {
+  userTeamId: string
+  userId: string
+  leagueId: number
+  totPoints: number
+  wins: number
+  losses: number
+  teamName: string
+  ownerName: string
+  createdAt: string | null
+  updatedAt: string | null
+}
+
+// ─── Fantasy Rosters ──────────────────────────────────────────────────────────
+
+export interface FantasyRosterEntry {
+  id: number
+  rosterId: string
+  playerId: string | null
+  defId: string | null
+  is_starter: boolean
+  createdAt: string | null
+  updatedAt: string | null
+}
+
+// ─── Player endpoints ─────────────────────────────────────────────────────────
+
+/** GET /players/{playerId} — returns NflPlayerSummary (stats) or null */
+export async function getPlayerById(playerId: string): Promise<NflPlayerSummary | null> {
   try {
     const res = await fetch(`${BASE_URL}/players/${playerId}`)
     if (res.status === 404) return null
@@ -104,7 +177,8 @@ export async function getPlayerById(playerId: string): Promise<NflPlayer | null>
   }
 }
 
-export async function searchPlayersByName(name: string): Promise<NflPlayer[]> {
+/** GET /players?name= — returns summary list (fantasy stats, no headshot) */
+export async function searchPlayersByName(name: string): Promise<NflPlayerSummary[]> {
   try {
     const res = await fetch(
       `${BASE_URL}/players?name=${encodeURIComponent(name)}`,
@@ -117,6 +191,55 @@ export async function searchPlayersByName(name: string): Promise<NflPlayer[]> {
   }
 }
 
+/** GET /players/getAllActive — returns all active players with full data */
+export async function getAllActivePlayers(): Promise<NflPlayer[]> {
+  try {
+    const res = await fetch(`${BASE_URL}/players/getAllActive`)
+    if (res.status === 204) return []
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getAllActivePlayers error:', err)
+    return []
+  }
+}
+
+/** GET /players/getAllActive/{position}/all — all active players for a position */
+export async function getActivePlayersByPositionAll(position: string): Promise<NflPlayer[]> {
+  try {
+    const res = await fetch(
+      `${BASE_URL}/players/getAllActive/${position.toUpperCase()}/all`,
+    )
+    if (res.status === 204) return []
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getActivePlayersByPositionAll error:', err)
+    return []
+  }
+}
+
+/** GET /players/getAllActive/{position}?page=&size= — paginated active players for a position */
+export async function getActivePlayersByPositionPaged(
+  position: string,
+  page = 0,
+  size = 25,
+): Promise<NflPlayer[]> {
+  try {
+    const res = await fetch(
+      `${BASE_URL}/players/getAllActive/${position.toUpperCase()}?page=${page}&size=${size}`,
+    )
+    if (res.status === 204) return []
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getActivePlayersByPositionPaged error:', err)
+    return []
+  }
+}
+
+// ─── Team endpoints ───────────────────────────────────────────────────────────
+
 export async function getTeamByKey(teamKey: string): Promise<NflTeam | null> {
   try {
     const res = await fetch(`${BASE_URL}/teams/${teamKey.toUpperCase()}`)
@@ -126,5 +249,132 @@ export async function getTeamByKey(teamKey: string): Promise<NflTeam | null> {
   } catch (err) {
     console.error('getTeamByKey error:', err)
     return null
+  }
+}
+
+/** GET /teams/{teamKey}/roster — player summaries with season stats for a team */
+export async function getTeamRoster(teamKey: string): Promise<NflPlayerSummary[]> {
+  try {
+    const res = await fetch(`${BASE_URL}/teams/${teamKey.toUpperCase()}/roster`)
+    if (res.status === 204) return []
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getTeamRoster error:', err)
+    return []
+  }
+}
+
+/** GET /teams/{teamKey}/{position} — player summaries filtered by position */
+export async function getTeamPositionRoster(
+  teamKey: string,
+  position: string,
+): Promise<NflPlayerSummary[]> {
+  try {
+    const res = await fetch(
+      `${BASE_URL}/teams/${teamKey.toUpperCase()}/${position.toUpperCase()}`,
+    )
+    if (res.status === 204) return []
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getTeamPositionRoster error:', err)
+    return []
+  }
+}
+
+// ─── Stats endpoints ──────────────────────────────────────────────────────────
+
+/** GET /stats/weekly/{week}/top_five — top 5 fantasy performers for a given week (2024 season) */
+export async function getWeeklyTopFive(week: number): Promise<NflWeeklyLeader[]> {
+  try {
+    const res = await fetch(`${BASE_URL}/stats/weekly/${week}/top_five`)
+    if (res.status === 204) return []
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getWeeklyTopFive error:', err)
+    return []
+  }
+}
+
+// ─── Fantasy League endpoints ─────────────────────────────────────────────────
+
+/** GET /fantasy/leagues/{leagueId} */
+export async function getFantasyLeagueById(leagueId: number): Promise<FantasyLeague | null> {
+  try {
+    const res = await fetch(`${BASE_URL}/fantasy/leagues/${leagueId}`)
+    if (res.status === 404) return null
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getFantasyLeagueById error:', err)
+    return null
+  }
+}
+
+// ─── Fantasy Team endpoints ───────────────────────────────────────────────────
+
+/** GET /fantasy/teams/{userTeamId} */
+export async function getFantasyTeamById(userTeamId: string): Promise<FantasyTeamInfo | null> {
+  try {
+    const res = await fetch(`${BASE_URL}/fantasy/teams/${userTeamId}`)
+    if (res.status === 404) return null
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getFantasyTeamById error:', err)
+    return null
+  }
+}
+
+/** GET /fantasy/teams?userId={userId} */
+export async function getFantasyTeamsByUser(userId: string): Promise<FantasyTeamInfo[]> {
+  try {
+    const res = await fetch(`${BASE_URL}/fantasy/teams?userId=${userId}`)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getFantasyTeamsByUser error:', err)
+    return []
+  }
+}
+
+// ─── Fantasy Roster endpoints ─────────────────────────────────────────────────
+
+/** GET /fantasy/rosters/{id} */
+export async function getFantasyRosterEntryById(id: number): Promise<FantasyRosterEntry | null> {
+  try {
+    const res = await fetch(`${BASE_URL}/fantasy/rosters/${id}`)
+    if (res.status === 404) return null
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getFantasyRosterEntryById error:', err)
+    return null
+  }
+}
+
+/** GET /fantasy/rosters?rosterId={rosterId} — all entries for a fantasy team */
+export async function getFantasyRosterByTeam(rosterId: string): Promise<FantasyRosterEntry[]> {
+  try {
+    const res = await fetch(`${BASE_URL}/fantasy/rosters?rosterId=${rosterId}`)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getFantasyRosterByTeam error:', err)
+    return []
+  }
+}
+
+/** GET /fantasy/rosters?userId={userId} — all roster entries across all of a user's teams */
+export async function getFantasyRosterByUser(userId: string): Promise<FantasyRosterEntry[]> {
+  try {
+    const res = await fetch(`${BASE_URL}/fantasy/rosters?userId=${userId}`)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getFantasyRosterByUser error:', err)
+    return []
   }
 }
