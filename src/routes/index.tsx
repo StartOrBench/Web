@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ResponsiveGridLayout, useContainerWidth } from 'react-grid-layout'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   Trophy,
   TrendingUp,
@@ -32,7 +32,12 @@ import {
   dummyTransactions,
   dummyTopPerformers,
   getTeamBadgeStyle,
+  type TopPerformer,
 } from '@/data/dummy'
+import { getWeeklyTopFive } from '@/lib/api'
+
+// Week 14 of the 2024 NFL regular season
+const TOP_PERFORMERS_WEEK = 14
 
 export const Route = createFileRoute('/')({
   component: Dashboard,
@@ -240,15 +245,57 @@ function StandingsWidget() {
 // ─── Widget: Top Performers ────────────────────────────────────────────────────
 
 function TopPerformersWidget() {
+  const [performers, setPerformers] = useState<TopPerformer[]>(dummyTopPerformers)
+  const [week, setWeek] = useState(TOP_PERFORMERS_WEEK)
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    getWeeklyTopFive(week).then((results) => {
+      if (cancelled) return
+      if (results.length > 0) {
+        setPerformers(
+          results.map((r, i) => ({
+            rank: i + 1,
+            playerName: r.fullName,
+            position: r.position,
+            teamKey: r.team,
+            points: Number(r.fantasyPoints),
+            headshotUrl: '',
+          })),
+        )
+      }
+      setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [week])
+
   return (
     <div className="h-full flex flex-col">
       <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3 flex items-center gap-2">
         <Star size={14} />
         Top Performers
-        <span className="text-gray-600 normal-case font-normal ml-auto">Wk 14</span>
+        <div className="ml-auto flex items-center gap-1">
+          <button
+            onClick={() => setWeek((w) => Math.max(1, w - 1))}
+            disabled={week <= 1 || loading}
+            className="text-gray-600 hover:text-gray-400 disabled:opacity-30 transition-colors text-xs px-1"
+          >
+            ‹
+          </button>
+          <span className="text-gray-600 normal-case font-normal text-xs">Wk {week}</span>
+          <button
+            onClick={() => setWeek((w) => Math.min(18, w + 1))}
+            disabled={week >= 18 || loading}
+            className="text-gray-600 hover:text-gray-400 disabled:opacity-30 transition-colors text-xs px-1"
+          >
+            ›
+          </button>
+        </div>
       </h3>
       <div className="flex-1 overflow-y-auto space-y-2">
-        {dummyTopPerformers.map((p) => (
+        {performers.map((p) => (
           <div key={p.rank} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700/50 transition-colors">
             <span className={`text-xs font-bold w-4 ${p.rank === 1 ? 'text-yellow-400' : 'text-gray-500'}`}>
               {p.rank}
@@ -263,7 +310,7 @@ function TopPerformersWidget() {
                 </span>
               </div>
             </div>
-            <span className="text-sm font-bold text-green-400 flex-shrink-0">{p.points}</span>
+            <span className="text-sm font-bold text-green-400 flex-shrink-0">{p.points.toFixed(1)}</span>
           </div>
         ))}
       </div>
