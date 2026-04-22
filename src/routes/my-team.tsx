@@ -18,8 +18,7 @@ import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 import { getTeamBadgeStyle, type MyTeamPlayer } from '@/data/dummy'
 import {
-  getFantasyTeamsByUser,
-  getFantasyRosterByTeam,
+  getFantasyRosterByUser,
   getPlayerById,
   type UserDto,
 } from '@/lib/api'
@@ -334,29 +333,19 @@ function MyTeamPage() {
   const user = getStoredUser()
   const [roster, setRoster] = useState<MyTeamPlayer[]>([])
   const [rosterLoading, setRosterLoading] = useState(false)
-  const [teamName, setTeamName] = useState('')
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null)
   const [selectedPlayer, setSelectedPlayer] = useState<MyTeamPlayer | null>(null)
   const dragPayload = useRef<string | null>(null)
 
-  // Try to load real roster for the logged-in user's first fantasy team
+  // Load real roster for the logged-in user directly via userId
   useEffect(() => {
     if (!user?.id) return
 
     let cancelled = false
     setRosterLoading(true)
 
-    getFantasyTeamsByUser(user.id).then(async (teams) => {
-      if (cancelled || teams.length === 0) {
-        if (!cancelled) setRosterLoading(false)
-        return
-      }
-
-      const firstTeam = teams[0]
-      if (!cancelled) setTeamName(firstTeam.teamName)
-
-      const entries = await getFantasyRosterByTeam(firstTeam.userTeamId)
+    getFantasyRosterByUser(user.id).then(async (entries) => {
       if (cancelled || entries.length === 0) {
         if (!cancelled) setRosterLoading(false)
         return
@@ -373,20 +362,38 @@ function MyTeamPage() {
 
       const mapped: MyTeamPlayer[] = entries
         .flatMap((entry, i) => {
+          // Defense placeholder — no endpoint yet, render with zeroed stats
+          if (!entry.playerId && entry.defId) {
+            const def: MyTeamPlayer = {
+              id: entry.defId,
+              name: 'Team Defense',
+              position: 'DEF',
+              teamKey: '',
+              teamName: '',
+              projectedPoints: 0,
+              lastWeekPoints: 0,
+              status: 'active',
+              headshotUrl: '',
+              isStarter: entry.is_starter,
+              slot: 'BN',
+            }
+            return [def]
+          }
+
           const summary = playerSummaries[i]
           if (!summary) return []
           const player: MyTeamPlayer = {
             id: entry.playerId ?? String(entry.id),
             name: summary.name,
             position: summary.Position,
-            teamKey: '',           // NflPlayerSummary has no teamKey; use placeholder
+            teamKey: '',
             teamName: '',
             projectedPoints: Number(summary.projectedPoints ?? 0),
             lastWeekPoints: Number(summary.previousWeekPoints ?? 0),
-            status: 'active',      // status not in summary DTO
-            headshotUrl: '',       // headshot not in summary DTO
+            status: 'active',
+            headshotUrl: '',
             isStarter: entry.is_starter,
-            slot: 'BN',            // will be re-assigned by assignSlots
+            slot: 'BN',
           }
           return [player]
         })
@@ -518,7 +525,7 @@ function MyTeamPage() {
           <div>
             <h1 className="text-2xl font-black text-white">My Team</h1>
             <p className="text-sm text-gray-400 mt-0.5">
-              {teamName || 'My Team'} · Drag players to swap positions
+              My Team · Drag players to swap positions
               {rosterLoading && (
                 <span className="ml-2 inline-flex items-center gap-1 text-gray-500">
                   <Loader2 size={12} className="animate-spin" />
