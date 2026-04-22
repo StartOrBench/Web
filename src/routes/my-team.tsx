@@ -366,10 +366,10 @@ function MyTeamPage() {
           if (!entry.playerId && entry.defId) {
             const def: MyTeamPlayer = {
               id: entry.defId,
-              name: 'Team Defense',
+              name: entry.teamAbbr ? `${entry.teamAbbr} Defense` : 'Team Defense',
               position: 'DEF',
-              teamKey: '',
-              teamName: '',
+              teamKey: entry.teamAbbr ?? '',
+              teamName: entry.teamAbbr ?? '',
               projectedPoints: 0,
               lastWeekPoints: 0,
               status: 'active',
