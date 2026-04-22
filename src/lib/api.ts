@@ -30,7 +30,8 @@ export async function registerUser(request: RegisterRequest): Promise<UserDto | 
     })
     if (res.status === 409) return 'conflict'
     if (!res.ok) return null
-    return res.json()
+    const data = await res.json()
+    return { ...data, id: data.Id ?? data.id }
   } catch (err) {
     console.error('registerUser error:', err)
     return null
@@ -45,7 +46,8 @@ export async function loginUser(request: LoginRequest): Promise<UserDto | null> 
       body: JSON.stringify(request),
     })
     if (!res.ok) return null
-    return res.json()
+    const data = await res.json()
+    return { ...data, id: data.Id ?? data.id }
   } catch (err) {
     console.error('loginUser error:', err)
     return null
@@ -160,6 +162,7 @@ export interface FantasyRosterEntry {
   is_starter: boolean
   createdAt: string | null
   updatedAt: string | null
+  teamAbbr: string | null
 }
 
 // ─── Player endpoints ─────────────────────────────────────────────────────────

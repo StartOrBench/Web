@@ -28,13 +28,12 @@ import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 import {
   dummyStandings,
   dummyMatchups,
-  dummyMyTeam,
   dummyTransactions,
   dummyTopPerformers,
   getTeamBadgeStyle,
   type TopPerformer,
 } from '@/data/dummy'
-import { getWeeklyTopFive } from '@/lib/api'
+import { getWeeklyTopFive, getFantasyRosterByUser, getPlayerById, type UserDto } from '@/lib/api'
 
 // Week 14 of the 2024 NFL regular season
 const TOP_PERFORMERS_WEEK = 14
@@ -77,38 +76,36 @@ const DEFAULT_LAYOUTS = {
 // ─── Widget: Stats Row ────────────────────────────────────────────────────────
 
 function StatsWidget() {
-  const myTeam = dummyStandings[1]!
-  const starters = dummyMyTeam.filter((p) => p.isStarter)
-  const totalProjected = starters.reduce((s, p) => s + p.projectedPoints, 0)
+  const user = getStoredUser()
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 h-full">
       <StatCard
         label="Record"
-        value={`${myTeam.wins}-${myTeam.losses}`}
+        value={user ? `${dummyStandings[1]!.wins}-${dummyStandings[1]!.losses}` : '0-0'}
         subValue="Season record"
         icon={Trophy}
         iconColor="text-yellow-400"
       />
       <StatCard
         label="Points For"
-        value={myTeam.pointsFor.toFixed(1)}
-        subValue={`Rank #${myTeam.rank} in league`}
+        value={user ? dummyStandings[1]!.pointsFor.toFixed(1) : '0.0'}
+        subValue={user ? `Rank #${dummyStandings[1]!.rank} in league` : 'No league'}
         icon={TrendingUp}
         iconColor="text-green-400"
         trend="up"
       />
       <StatCard
         label="Projected Pts"
-        value={totalProjected.toFixed(1)}
+        value="0.0"
         subValue="Week 15 lineup"
         icon={Zap}
         iconColor="text-blue-400"
       />
       <StatCard
         label="League Rank"
-        value={`#${myTeam.rank}`}
-        subValue={`of ${dummyStandings.length} teams`}
+        value={user ? `#${dummyStandings[1]!.rank}` : '#0'}
+        subValue={user ? `of ${dummyStandings.length} teams` : 'No league'}
         icon={Users}
         iconColor="text-purple-400"
       />
@@ -327,8 +324,81 @@ const statusConfig = {
   bye: { icon: XCircle, color: 'text-gray-500', label: 'BYE' },
 }
 
+function getStoredUser(): UserDto | null {
+  try {
+    const raw = localStorage.getItem('user')
+    return raw ? (JSON.parse(raw) as UserDto) : null
+  } catch {
+    return null
+  }
+}
+
 function MyLineupWidget() {
-  const starters = dummyMyTeam.filter((p) => p.isStarter)
+  const user = getStoredUser()
+  const [starters, setStarters] = useState<import('@/data/dummy').MyTeamPlayer[]>([])
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (!user?.id) return
+
+    let cancelled = false
+    setLoading(true)
+
+    getFantasyRosterByUser(user.id).then(async (entries) => {
+      if (cancelled || entries.length === 0) {
+        if (!cancelled) setLoading(false)
+        return
+      }
+
+      const summaries = await Promise.all(
+        entries.map((e) => (e.playerId ? getPlayerById(e.playerId) : Promise.resolve(null)))
+      )
+
+      if (cancelled) return
+
+      const mapped: import('@/data/dummy').MyTeamPlayer[] = entries.flatMap((entry, i) => {
+        if (!entry.playerId && entry.defId) {
+          return [{
+            id: entry.defId,
+            name: entry.teamAbbr ? `${entry.teamAbbr} Defense` : 'Team Defense',
+            position: 'DEF',
+            teamKey: entry.teamAbbr ?? '',
+            teamName: entry.teamAbbr ?? '',
+            projectedPoints: 0,
+            lastWeekPoints: 0,
+            status: 'active' as const,
+            headshotUrl: '',
+            isStarter: entry.is_starter,
+            slot: 'BN',
+          }]
+        }
+        const summary = summaries[i]
+        if (!summary) return []
+        return [{
+          id: entry.playerId ?? String(entry.id),
+          name: summary.name,
+          position: summary.Position,
+          teamKey: '',
+          teamName: '',
+          projectedPoints: Number(summary.projectedPoints ?? 0),
+          lastWeekPoints: Number(summary.previousWeekPoints ?? 0),
+          status: 'active' as const,
+          headshotUrl: '',
+          isStarter: entry.is_starter,
+          slot: 'BN',
+        }]
+      })
+
+      if (!cancelled) {
+        setStarters(mapped.filter((p) => p.isStarter))
+        setLoading(false)
+      }
+    }).catch(() => {
+      if (!cancelled) setLoading(false)
+    })
+
+    return () => { cancelled = true }
+  }, [])
 
   return (
     <div className="h-full flex flex-col">
@@ -337,46 +407,67 @@ function MyLineupWidget() {
           <BarChart2 size={14} />
           My Lineup
         </h3>
-        <Link
-          to="/my-team"
-          className="text-xs text-green-400 hover:text-green-300 flex items-center gap-1 transition-colors"
-        >
-          Manage <ArrowRight size={12} />
-        </Link>
+        {user && (
+          <Link
+            to="/my-team"
+            className="text-xs text-green-400 hover:text-green-300 flex items-center gap-1 transition-colors"
+          >
+            Manage <ArrowRight size={12} />
+          </Link>
+        )}
       </div>
-      <div className="flex-1 overflow-y-auto space-y-1">
-        {starters.map((player) => {
-          const { icon: StatusIcon, color } = statusConfig[player.status]
-          return (
-            <div
-              key={player.id}
-              className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-700/50 transition-colors"
-            >
-              <span className="text-xs text-gray-500 w-10 flex-shrink-0 font-mono">{player.slot}</span>
-              <PlayerHeadshot src={player.headshotUrl} alt={player.name} size={32} />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-white truncate">{player.name}</p>
-                <div className="flex items-center gap-1">
-                  <PositionBadge position={player.position} />
-                  <span className="text-xs font-semibold px-1.5 py-0.5 rounded" style={getTeamBadgeStyle(player.teamKey)}>
-                    {player.teamKey}
+
+      {!user ? (
+        <div className="flex-1 flex items-center justify-center">
+          <p className="text-sm text-gray-500">No roster available</p>
+        </div>
+      ) : loading ? (
+        <div className="flex-1 flex items-center justify-center">
+          <p className="text-sm text-gray-500">Loading…</p>
+        </div>
+      ) : starters.length === 0 ? (
+        <div className="flex-1 flex items-center justify-center">
+          <p className="text-sm text-gray-500">No roster available</p>
+        </div>
+      ) : (
+        <>
+          <div className="flex-1 overflow-y-auto space-y-1">
+            {starters.map((player) => {
+              const { icon: StatusIcon, color } = statusConfig[player.status]
+              return (
+                <div
+                  key={player.id}
+                  className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-700/50 transition-colors"
+                >
+                  <span className="text-xs text-gray-500 w-10 flex-shrink-0 font-mono">{player.slot}</span>
+                  <PlayerHeadshot src={player.headshotUrl} alt={player.name} size={32} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-white truncate">{player.name}</p>
+                    <div className="flex items-center gap-1">
+                      <PositionBadge position={player.position} />
+                      {player.teamKey && (
+                        <span className="text-xs font-semibold px-1.5 py-0.5 rounded" style={getTeamBadgeStyle(player.teamKey)}>
+                          {player.teamKey}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <StatusIcon size={14} className={`flex-shrink-0 ${color}`} />
+                  <span className="text-sm font-bold text-white flex-shrink-0 w-12 text-right">
+                    {player.projectedPoints.toFixed(1)}
                   </span>
                 </div>
-              </div>
-              <StatusIcon size={14} className={`flex-shrink-0 ${color}`} />
-              <span className="text-sm font-bold text-white flex-shrink-0 w-12 text-right">
-                {player.projectedPoints.toFixed(1)}
-              </span>
-            </div>
-          )
-        })}
-      </div>
-      <div className="mt-2 pt-2 border-t border-gray-700 flex justify-between text-xs text-gray-400">
-        <span>Projected Total</span>
-        <span className="font-bold text-white">
-          {starters.reduce((s, p) => s + p.projectedPoints, 0).toFixed(1)} pts
-        </span>
-      </div>
+              )
+            })}
+          </div>
+          <div className="mt-2 pt-2 border-t border-gray-700 flex justify-between text-xs text-gray-400">
+            <span>Projected Total</span>
+            <span className="font-bold text-white">
+              {starters.reduce((s, p) => s + p.projectedPoints, 0).toFixed(1)} pts
+            </span>
+          </div>
+        </>
+      )}
     </div>
   )
 }
