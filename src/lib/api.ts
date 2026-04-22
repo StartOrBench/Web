@@ -162,6 +162,7 @@ export interface FantasyRosterEntry {
   is_starter: boolean
   createdAt: string | null
   updatedAt: string | null
+  teamAbbr: string | null
 }
 
 // ─── Player endpoints ─────────────────────────────────────────────────────────
