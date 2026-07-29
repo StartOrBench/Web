@@ -150,11 +150,13 @@ export interface NflWeeklyLeader {
 
 export interface FantasyLeague {
   leagueId: number
+  externalId: number | null
+  provider: string | null // e.g. 'SLEEPER'; null for natively-created leagues
   season: number
   leagueName: string
   rosterSize: number
   numTeams: number
-  leagueRules: number | null
+  leagueRules: unknown | null // shape varies by provider — not parsed client-side yet
   draftId: number | null
   createdAt: string | null
   updatedAt: string | null
