@@ -33,7 +33,8 @@ import {
   getTeamBadgeStyle,
   type TopPerformer,
 } from '@/data/dummy'
-import { getWeeklyTopFive, getFantasyRosterByUser, getPlayerById, type UserDto } from '@/lib/api'
+import { getWeeklyTopFive, getFantasyRosterByUser, getPlayerById } from '@/lib/api'
+import { getStoredUser } from '@/lib/auth'
 
 // Week 14 of the 2024 NFL regular season
 const TOP_PERFORMERS_WEEK = 14
@@ -322,15 +323,6 @@ const statusConfig = {
   questionable: { icon: AlertCircle, color: 'text-yellow-400', label: 'Q' },
   out: { icon: XCircle, color: 'text-red-400', label: 'OUT' },
   bye: { icon: XCircle, color: 'text-gray-500', label: 'BYE' },
-}
-
-function getStoredUser(): UserDto | null {
-  try {
-    const raw = localStorage.getItem('user')
-    return raw ? (JSON.parse(raw) as UserDto) : null
-  } catch {
-    return null
-  }
 }
 
 function MyLineupWidget() {
