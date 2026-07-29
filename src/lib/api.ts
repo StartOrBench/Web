@@ -13,6 +13,21 @@ export interface LoginRequest {
   password: string
 }
 
+// Java record LoginResponse(String token, UUID userId, ...) — note "userId", not "Id"/"id"
+export interface LoginResponse {
+  token: string
+  userId: string
+  username: string
+  email: string
+  firstName: string
+  lastName: string
+}
+
+export interface LoginResult {
+  user: UserDto
+  token: string
+}
+
 export interface RegisterRequest {
   username: string
   email: string
@@ -38,7 +53,7 @@ export async function registerUser(request: RegisterRequest): Promise<UserDto | 
   }
 }
 
-export async function loginUser(request: LoginRequest): Promise<UserDto | null> {
+export async function loginUser(request: LoginRequest): Promise<LoginResult | null> {
   try {
     const res = await fetch(`${BASE_URL}/login`, {
       method: 'POST',
@@ -46,8 +61,9 @@ export async function loginUser(request: LoginRequest): Promise<UserDto | null> 
       body: JSON.stringify(request),
     })
     if (!res.ok) return null
-    const data = await res.json()
-    return { ...data, id: data.Id ?? data.id }
+    const data: LoginResponse = await res.json()
+    const { userId, token, ...rest } = data
+    return { user: { ...rest, id: userId }, token }
   } catch (err) {
     console.error('loginUser error:', err)
     return null
