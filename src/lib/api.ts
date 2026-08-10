@@ -1,5 +1,12 @@
 const BASE_URL = 'http://localhost:8080'
 
+// /fantasy/** endpoints require a valid JWT under springapi's production SecurityConfig
+// (players/teams/stats/login/register are the only public routes there).
+function authHeaders(): HeadersInit {
+  const token = localStorage.getItem('authToken')
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
 export interface UserDto {
   id: string        // matches Java record field "Id" → serialized as "id"
   username: string
@@ -11,6 +18,21 @@ export interface UserDto {
 export interface LoginRequest {
   login: string
   password: string
+}
+
+// Java record LoginResponse(String token, UUID userId, ...) — note "userId", not "Id"/"id"
+export interface LoginResponse {
+  token: string
+  userId: string
+  username: string
+  email: string
+  firstName: string
+  lastName: string
+}
+
+export interface LoginResult {
+  user: UserDto
+  token: string
 }
 
 export interface RegisterRequest {
@@ -38,7 +60,7 @@ export async function registerUser(request: RegisterRequest): Promise<UserDto | 
   }
 }
 
-export async function loginUser(request: LoginRequest): Promise<UserDto | null> {
+export async function loginUser(request: LoginRequest): Promise<LoginResult | null> {
   try {
     const res = await fetch(`${BASE_URL}/login`, {
       method: 'POST',
@@ -46,8 +68,9 @@ export async function loginUser(request: LoginRequest): Promise<UserDto | null> 
       body: JSON.stringify(request),
     })
     if (!res.ok) return null
-    const data = await res.json()
-    return { ...data, id: data.Id ?? data.id }
+    const data: LoginResponse = await res.json()
+    const { userId, token, ...rest } = data
+    return { user: { ...rest, id: userId }, token }
   } catch (err) {
     console.error('loginUser error:', err)
     return null
@@ -127,11 +150,13 @@ export interface NflWeeklyLeader {
 
 export interface FantasyLeague {
   leagueId: number
+  externalId: number | null
+  provider: string | null // e.g. 'SLEEPER'; null for natively-created leagues
   season: number
   leagueName: string
   rosterSize: number
   numTeams: number
-  leagueRules: number | null
+  leagueRules: unknown | null // shape varies by provider — not parsed client-side yet
   draftId: number | null
   createdAt: string | null
   updatedAt: string | null
@@ -306,7 +331,7 @@ export async function getWeeklyTopFive(week: number): Promise<NflWeeklyLeader[]>
 /** GET /fantasy/leagues/{leagueId} */
 export async function getFantasyLeagueById(leagueId: number): Promise<FantasyLeague | null> {
   try {
-    const res = await fetch(`${BASE_URL}/fantasy/leagues/${leagueId}`)
+    const res = await fetch(`${BASE_URL}/fantasy/leagues/${leagueId}`, { headers: authHeaders() })
     if (res.status === 404) return null
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
@@ -321,7 +346,7 @@ export async function getFantasyLeagueById(leagueId: number): Promise<FantasyLea
 /** GET /fantasy/teams/{userTeamId} */
 export async function getFantasyTeamById(userTeamId: string): Promise<FantasyTeamInfo | null> {
   try {
-    const res = await fetch(`${BASE_URL}/fantasy/teams/${userTeamId}`)
+    const res = await fetch(`${BASE_URL}/fantasy/teams/${userTeamId}`, { headers: authHeaders() })
     if (res.status === 404) return null
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
@@ -334,7 +359,7 @@ export async function getFantasyTeamById(userTeamId: string): Promise<FantasyTea
 /** GET /fantasy/teams?userId={userId} */
 export async function getFantasyTeamsByUser(userId: string): Promise<FantasyTeamInfo[]> {
   try {
-    const res = await fetch(`${BASE_URL}/fantasy/teams?userId=${userId}`)
+    const res = await fetch(`${BASE_URL}/fantasy/teams?userId=${userId}`, { headers: authHeaders() })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
   } catch (err) {
@@ -348,7 +373,7 @@ export async function getFantasyTeamsByUser(userId: string): Promise<FantasyTeam
 /** GET /fantasy/rosters/{id} */
 export async function getFantasyRosterEntryById(id: number): Promise<FantasyRosterEntry | null> {
   try {
-    const res = await fetch(`${BASE_URL}/fantasy/rosters/${id}`)
+    const res = await fetch(`${BASE_URL}/fantasy/rosters/${id}`, { headers: authHeaders() })
     if (res.status === 404) return null
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
@@ -361,7 +386,7 @@ export async function getFantasyRosterEntryById(id: number): Promise<FantasyRost
 /** GET /fantasy/rosters?rosterId={rosterId} — all entries for a fantasy team */
 export async function getFantasyRosterByTeam(rosterId: string): Promise<FantasyRosterEntry[]> {
   try {
-    const res = await fetch(`${BASE_URL}/fantasy/rosters?rosterId=${rosterId}`)
+    const res = await fetch(`${BASE_URL}/fantasy/rosters?rosterId=${rosterId}`, { headers: authHeaders() })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
   } catch (err) {
@@ -373,7 +398,7 @@ export async function getFantasyRosterByTeam(rosterId: string): Promise<FantasyR
 /** GET /fantasy/rosters?userId={userId} — all roster entries across all of a user's teams */
 export async function getFantasyRosterByUser(userId: string): Promise<FantasyRosterEntry[]> {
   try {
-    const res = await fetch(`${BASE_URL}/fantasy/rosters?userId=${userId}`)
+    const res = await fetch(`${BASE_URL}/fantasy/rosters?userId=${userId}`, { headers: authHeaders() })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
   } catch (err) {

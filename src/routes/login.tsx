@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { LogIn, Eye, EyeOff, AlertCircle, ArrowLeft } from 'lucide-react'
 import { loginUser } from '@/lib/api'
+import { storeSession } from '@/lib/auth'
 
 export const Route = createFileRoute('/login')({
   component: LoginPage,
@@ -20,16 +21,16 @@ function LoginPage() {
     setError(null)
     setLoading(true)
 
-    const user = await loginUser({ login, password })
+    const result = await loginUser({ login, password })
 
     setLoading(false)
 
-    if (!user) {
+    if (!result) {
       setError('Invalid username/email or password.')
       return
     }
 
-    localStorage.setItem('user', JSON.stringify(user))
+    storeSession(result.user, result.token)
     navigate({ to: '/' })
   }
 

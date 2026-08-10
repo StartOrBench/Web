@@ -9,20 +9,11 @@ import {
   Users,
   ClipboardList,
 } from 'lucide-react'
-import type { UserDto } from '@/lib/api'
+import { getStoredUser } from '@/lib/auth'
 
 export const Route = createFileRoute('/create-league')({
   component: CreateLeaguePage,
 })
-
-function getStoredUser(): UserDto | null {
-  try {
-    const raw = localStorage.getItem('user')
-    return raw ? (JSON.parse(raw) as UserDto) : null
-  } catch {
-    return null
-  }
-}
 
 // ── Form state shape ──────────────────────────────────────────────────────────
 

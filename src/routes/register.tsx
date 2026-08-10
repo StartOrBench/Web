@@ -1,7 +1,8 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { UserPlus, Eye, EyeOff, AlertCircle } from 'lucide-react'
-import { registerUser } from '@/lib/api'
+import { loginUser, registerUser } from '@/lib/api'
+import { storeSession } from '@/lib/auth'
 
 export const Route = createFileRoute('/register')({
   component: RegisterPage,
@@ -55,7 +56,13 @@ function RegisterPage() {
       return
     }
 
-    localStorage.setItem('user', JSON.stringify(result))
+    // /register doesn't return a JWT — chain a login so the new account gets a real session.
+    const loginResult = await loginUser({ login: form.username, password: form.password })
+    if (loginResult) {
+      storeSession(loginResult.user, loginResult.token)
+    } else {
+      storeSession(result, null)
+    }
     navigate({ to: '/' })
   }
 

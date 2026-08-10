@@ -20,17 +20,8 @@ import { getTeamBadgeStyle, type MyTeamPlayer } from '@/data/dummy'
 import {
   getFantasyRosterByUser,
   getPlayerById,
-  type UserDto,
 } from '@/lib/api'
-
-function getStoredUser(): UserDto | null {
-  try {
-    const raw = localStorage.getItem('user')
-    return raw ? (JSON.parse(raw) as UserDto) : null
-  } catch {
-    return null
-  }
-}
+import { getStoredUser } from '@/lib/auth'
 
 export const Route = createFileRoute('/my-team')({
   component: MyTeamPage,
