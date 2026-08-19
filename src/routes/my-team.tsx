@@ -20,17 +20,8 @@ import { getTeamBadgeStyle, type MyTeamPlayer } from '@/data/dummy'
 import {
   getFantasyRosterByUser,
   getPlayerById,
-  type UserDto,
 } from '@/lib/api'
-
-function getStoredUser(): UserDto | null {
-  try {
-    const raw = localStorage.getItem('user')
-    return raw ? (JSON.parse(raw) as UserDto) : null
-  } catch {
-    return null
-  }
-}
+import { useAuth } from '@/context/AuthContext'
 
 export const Route = createFileRoute('/my-team')({
   component: MyTeamPage,
@@ -330,7 +321,7 @@ function assignSlots(players: MyTeamPlayer[]): MyTeamPlayer[] {
 }
 
 function MyTeamPage() {
-  const user = getStoredUser()
+  const { user } = useAuth()
   const [roster, setRoster] = useState<MyTeamPlayer[]>([])
   const [rosterLoading, setRosterLoading] = useState(false)
   const [draggingId, setDraggingId] = useState<string | null>(null)

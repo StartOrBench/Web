@@ -15,21 +15,13 @@ import {
   Plus,
   Loader2,
 } from 'lucide-react'
-import { type UserDto, getFantasyTeamsByUser, getFantasyLeagueById } from '@/lib/api'
+import { getFantasyTeamsByUser, getFantasyLeagueById } from '@/lib/api'
+import { useAuth } from '@/context/AuthContext'
 import { dummyUserLeagues, type UserLeagueTeam } from '@/data/dummy'
 
 export const Route = createFileRoute('/profile')({
   component: ProfilePage,
 })
-
-function getStoredUser(): UserDto | null {
-  try {
-    const raw = localStorage.getItem('user')
-    return raw ? (JSON.parse(raw) as UserDto) : null
-  } catch {
-    return null
-  }
-}
 
 const scoringBadgeColors: Record<string, string> = {
   PPR: 'bg-green-500/10 text-green-400 border-green-500/20',
@@ -55,7 +47,7 @@ function rankSuffix(n: number) {
 
 export default function ProfilePage() {
   const navigate = useNavigate()
-  const [user, setUser] = useState<UserDto | null>(getStoredUser)
+  const { user, token, login } = useAuth()
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({
     firstName: user?.firstName ?? '',
@@ -124,8 +116,7 @@ export default function ProfilePage() {
 
   function handleSave() {
     const updated = { ...user!, ...form }
-    localStorage.setItem('user', JSON.stringify(updated))
-    setUser(updated)
+    if (token) login(token, updated)
     setEditing(false)
   }
 

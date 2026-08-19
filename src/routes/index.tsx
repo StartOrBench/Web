@@ -33,7 +33,8 @@ import {
   getTeamBadgeStyle,
   type TopPerformer,
 } from '@/data/dummy'
-import { getWeeklyTopFive, getFantasyRosterByUser, getPlayerById, type UserDto } from '@/lib/api'
+import { getWeeklyTopFive, getFantasyRosterByUser, getPlayerById } from '@/lib/api'
+import { useAuth } from '@/context/AuthContext'
 
 // Week 14 of the 2024 NFL regular season
 const TOP_PERFORMERS_WEEK = 14
@@ -76,7 +77,7 @@ const DEFAULT_LAYOUTS = {
 // ─── Widget: Stats Row ────────────────────────────────────────────────────────
 
 function StatsWidget() {
-  const user = getStoredUser()
+  const { user } = useAuth()
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 h-full">
@@ -324,17 +325,8 @@ const statusConfig = {
   bye: { icon: XCircle, color: 'text-gray-500', label: 'BYE' },
 }
 
-function getStoredUser(): UserDto | null {
-  try {
-    const raw = localStorage.getItem('user')
-    return raw ? (JSON.parse(raw) as UserDto) : null
-  } catch {
-    return null
-  }
-}
-
 function MyLineupWidget() {
-  const user = getStoredUser()
+  const { user } = useAuth()
   const [starters, setStarters] = useState<import('@/data/dummy').MyTeamPlayer[]>([])
   const [loading, setLoading] = useState(false)
 

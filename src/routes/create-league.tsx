@@ -9,20 +9,11 @@ import {
   Users,
   ClipboardList,
 } from 'lucide-react'
-import type { UserDto } from '@/lib/api'
+import { useAuth } from '@/context/AuthContext'
 
 export const Route = createFileRoute('/create-league')({
   component: CreateLeaguePage,
 })
-
-function getStoredUser(): UserDto | null {
-  try {
-    const raw = localStorage.getItem('user')
-    return raw ? (JSON.parse(raw) as UserDto) : null
-  } catch {
-    return null
-  }
-}
 
 // ── Form state shape ──────────────────────────────────────────────────────────
 
@@ -66,7 +57,7 @@ const STEPS = [
 
 export default function CreateLeaguePage() {
   const navigate = useNavigate()
-  const user = getStoredUser()
+  const { user } = useAuth()
 
   const [step, setStep] = useState(0)
   const [form, setForm] = useState<LeagueFormData>({

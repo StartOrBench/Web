@@ -12,7 +12,7 @@ import {
   LogOut,
   Plus,
 } from 'lucide-react'
-import type { UserDto } from '@/lib/api'
+import { useAuth } from '@/context/AuthContext'
 
 const navLinks = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -21,23 +21,13 @@ const navLinks = [
   { to: '/news', label: 'News', icon: Newspaper },
 ]
 
-function getStoredUser(): UserDto | null {
-  try {
-    const raw = localStorage.getItem('user')
-    return raw ? (JSON.parse(raw) as UserDto) : null
-  } catch {
-    return null
-  }
-}
-
 export default function Header() {
   const [isOpen, setIsOpen] = useState(false)
-  const [user, setUser] = useState<UserDto | null>(getStoredUser)
+  const { user, logout } = useAuth()
   const navigate = useNavigate()
 
   function handleLogout() {
-    localStorage.removeItem('user')
-    setUser(null)
+    logout()
     navigate({ to: '/login' })
   }
 
