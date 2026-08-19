@@ -1,4 +1,6 @@
-const BASE_URL = 'http://localhost:8080'
+import { clearSession, getToken } from '@/lib/auth'
+
+const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
 
 export interface UserDto {
   id: string        // matches Java record field "Id" → serialized as "id"
@@ -21,6 +23,49 @@ export interface RegisterRequest {
   password: string
 }
 
+/** Result of an authentication call: the app JWT plus the user profile. */
+export interface AuthResult {
+  token: string
+  user: UserDto
+}
+
+// Backend responses carry the user id under one of these keys depending on the
+// endpoint (`/login` → userId, `/register` → Id), so normalize when mapping.
+interface AuthResponse {
+  token?: string
+  id?: string
+  Id?: string
+  userId?: string
+  username: string
+  email: string
+  firstName: string
+  lastName: string
+}
+
+function toUserDto(data: AuthResponse): UserDto {
+  return {
+    id: data.id ?? data.Id ?? data.userId ?? '',
+    username: data.username,
+    email: data.email,
+    firstName: data.firstName,
+    lastName: data.lastName,
+  }
+}
+
+/**
+ * `fetch` wrapper that targets the API base URL and attaches the stored bearer
+ * token. On a 401 it clears the persisted session so a stale token isn't reused.
+ * Use this for any endpoint that requires authentication.
+ */
+export async function apiFetch(path: string, options: RequestInit = {}): Promise<Response> {
+  const token = getToken()
+  const headers = new Headers(options.headers)
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  const res = await fetch(`${BASE_URL}${path}`, { ...options, headers })
+  if (res.status === 401) clearSession()
+  return res
+}
+
 export async function registerUser(request: RegisterRequest): Promise<UserDto | null | 'conflict'> {
   try {
     const res = await fetch(`${BASE_URL}/register`, {
@@ -30,15 +75,15 @@ export async function registerUser(request: RegisterRequest): Promise<UserDto | 
     })
     if (res.status === 409) return 'conflict'
     if (!res.ok) return null
-    const data = await res.json()
-    return { ...data, id: data.Id ?? data.id }
+    const data = (await res.json()) as AuthResponse
+    return toUserDto(data)
   } catch (err) {
     console.error('registerUser error:', err)
     return null
   }
 }
 
-export async function loginUser(request: LoginRequest): Promise<UserDto | null> {
+export async function loginUser(request: LoginRequest): Promise<AuthResult | null> {
   try {
     const res = await fetch(`${BASE_URL}/login`, {
       method: 'POST',
@@ -46,10 +91,33 @@ export async function loginUser(request: LoginRequest): Promise<UserDto | null> 
       body: JSON.stringify(request),
     })
     if (!res.ok) return null
-    const data = await res.json()
-    return { ...data, id: data.Id ?? data.id }
+    const data = (await res.json()) as AuthResponse
+    if (!data.token) return null
+    return { token: data.token, user: toUserDto(data) }
   } catch (err) {
     console.error('loginUser error:', err)
+    return null
+  }
+}
+
+/**
+ * Exchange a Google ID token (from the "Sign in with Google" flow) for the app's
+ * own JWT. Posts the ID token to the backend, which verifies it with Google,
+ * upserts the user, and returns a LoginResponse-shaped payload.
+ */
+export async function loginWithGoogle(idToken: string): Promise<AuthResult | null> {
+  try {
+    const res = await fetch(`${BASE_URL}/oauth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    })
+    if (!res.ok) return null
+    const data = (await res.json()) as AuthResponse
+    if (!data.token) return null
+    return { token: data.token, user: toUserDto(data) }
+  } catch (err) {
+    console.error('loginWithGoogle error:', err)
     return null
   }
 }
@@ -306,7 +374,7 @@ export async function getWeeklyTopFive(week: number): Promise<NflWeeklyLeader[]>
 /** GET /fantasy/leagues/{leagueId} */
 export async function getFantasyLeagueById(leagueId: number): Promise<FantasyLeague | null> {
   try {
-    const res = await fetch(`${BASE_URL}/fantasy/leagues/${leagueId}`)
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}`)
     if (res.status === 404) return null
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
@@ -321,7 +389,7 @@ export async function getFantasyLeagueById(leagueId: number): Promise<FantasyLea
 /** GET /fantasy/teams/{userTeamId} */
 export async function getFantasyTeamById(userTeamId: string): Promise<FantasyTeamInfo | null> {
   try {
-    const res = await fetch(`${BASE_URL}/fantasy/teams/${userTeamId}`)
+    const res = await apiFetch(`/fantasy/teams/${userTeamId}`)
     if (res.status === 404) return null
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
@@ -334,7 +402,7 @@ export async function getFantasyTeamById(userTeamId: string): Promise<FantasyTea
 /** GET /fantasy/teams?userId={userId} */
 export async function getFantasyTeamsByUser(userId: string): Promise<FantasyTeamInfo[]> {
   try {
-    const res = await fetch(`${BASE_URL}/fantasy/teams?userId=${userId}`)
+    const res = await apiFetch(`/fantasy/teams?userId=${userId}`)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
   } catch (err) {
@@ -348,7 +416,7 @@ export async function getFantasyTeamsByUser(userId: string): Promise<FantasyTeam
 /** GET /fantasy/rosters/{id} */
 export async function getFantasyRosterEntryById(id: number): Promise<FantasyRosterEntry | null> {
   try {
-    const res = await fetch(`${BASE_URL}/fantasy/rosters/${id}`)
+    const res = await apiFetch(`/fantasy/rosters/${id}`)
     if (res.status === 404) return null
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
@@ -361,7 +429,7 @@ export async function getFantasyRosterEntryById(id: number): Promise<FantasyRost
 /** GET /fantasy/rosters?rosterId={rosterId} — all entries for a fantasy team */
 export async function getFantasyRosterByTeam(rosterId: string): Promise<FantasyRosterEntry[]> {
   try {
-    const res = await fetch(`${BASE_URL}/fantasy/rosters?rosterId=${rosterId}`)
+    const res = await apiFetch(`/fantasy/rosters?rosterId=${rosterId}`)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
   } catch (err) {
@@ -373,7 +441,7 @@ export async function getFantasyRosterByTeam(rosterId: string): Promise<FantasyR
 /** GET /fantasy/rosters?userId={userId} — all roster entries across all of a user's teams */
 export async function getFantasyRosterByUser(userId: string): Promise<FantasyRosterEntry[]> {
   try {
-    const res = await fetch(`${BASE_URL}/fantasy/rosters?userId=${userId}`)
+    const res = await apiFetch(`/fantasy/rosters?userId=${userId}`)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
   } catch (err) {

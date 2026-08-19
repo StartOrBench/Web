@@ -2,6 +2,8 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { LogIn, Eye, EyeOff, AlertCircle, ArrowLeft } from 'lucide-react'
 import { loginUser } from '@/lib/api'
+import { useAuth } from '@/context/AuthContext'
+import GoogleSignInButton from '@/components/GoogleSignInButton'
 
 export const Route = createFileRoute('/login')({
   component: LoginPage,
@@ -9,6 +11,7 @@ export const Route = createFileRoute('/login')({
 
 function LoginPage() {
   const navigate = useNavigate()
+  const { login: setSession } = useAuth()
   const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -20,16 +23,16 @@ function LoginPage() {
     setError(null)
     setLoading(true)
 
-    const user = await loginUser({ login, password })
+    const result = await loginUser({ login, password })
 
     setLoading(false)
 
-    if (!user) {
+    if (!result) {
       setError('Invalid username/email or password.')
       return
     }
 
-    localStorage.setItem('user', JSON.stringify(user))
+    setSession(result.token, result.user)
     navigate({ to: '/' })
   }
 
@@ -115,6 +118,18 @@ function LoginPage() {
               {loading ? 'Signing in…' : 'Sign In'}
             </button>
           </form>
+
+          {/* Divider */}
+          <div className="flex items-center gap-3 my-5">
+            <div className="flex-1 h-px bg-gray-700" />
+            <span className="text-xs text-gray-500 uppercase tracking-wide">or</span>
+            <div className="flex-1 h-px bg-gray-700" />
+          </div>
+
+          {/* OAuth */}
+          <div className="flex justify-center">
+            <GoogleSignInButton onError={setError} />
+          </div>
         </div>
 
         <p className="text-center text-sm text-gray-500 mt-4">
