@@ -2,7 +2,8 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { UserPlus, Eye, EyeOff, AlertCircle } from 'lucide-react'
 import { loginUser, registerUser } from '@/lib/api'
-import { storeSession } from '@/lib/auth'
+import { useAuth } from '@/context/AuthContext'
+import GoogleSignInButton from '@/components/GoogleSignInButton'
 
 export const Route = createFileRoute('/register')({
   component: RegisterPage,
@@ -10,6 +11,7 @@ export const Route = createFileRoute('/register')({
 
 function RegisterPage() {
   const navigate = useNavigate()
+  const { login: setSession } = useAuth()
   const [form, setForm] = useState({
     firstName: '',
     lastName: '',
@@ -56,13 +58,15 @@ function RegisterPage() {
       return
     }
 
-    // /register doesn't return a JWT — chain a login so the new account gets a real session.
-    const loginResult = await loginUser({ login: form.username, password: form.password })
-    if (loginResult) {
-      storeSession(loginResult.user, loginResult.token)
-    } else {
-      storeSession(result, null)
+    // Registration doesn't return a JWT, so immediately log in to obtain one.
+    const auth = await loginUser({ login: form.username, password: form.password })
+    if (!auth) {
+      // Account was created but auto-login failed — send them to sign in.
+      navigate({ to: '/login' })
+      return
     }
+
+    setSession(auth.token, auth.user)
     navigate({ to: '/' })
   }
 
@@ -213,6 +217,18 @@ function RegisterPage() {
               {loading ? 'Creating account…' : 'Create Account'}
             </button>
           </form>
+
+          {/* Divider */}
+          <div className="flex items-center gap-3 my-5">
+            <div className="flex-1 h-px bg-gray-700" />
+            <span className="text-xs text-gray-500 uppercase tracking-wide">or</span>
+            <div className="flex-1 h-px bg-gray-700" />
+          </div>
+
+          {/* OAuth */}
+          <div className="flex justify-center">
+            <GoogleSignInButton onError={setError} />
+          </div>
         </div>
 
         <p className="text-center text-sm text-gray-500 mt-4">

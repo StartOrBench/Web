@@ -9,7 +9,7 @@ import {
   Users,
   ClipboardList,
 } from 'lucide-react'
-import { getStoredUser } from '@/lib/auth'
+import { useAuth } from '@/context/AuthContext'
 
 export const Route = createFileRoute('/create-league')({
   component: CreateLeaguePage,
@@ -57,7 +57,7 @@ const STEPS = [
 
 export default function CreateLeaguePage() {
   const navigate = useNavigate()
-  const user = getStoredUser()
+  const { user } = useAuth()
 
   const [step, setStep] = useState(0)
   const [form, setForm] = useState<LeagueFormData>({

@@ -15,8 +15,8 @@ import {
   Plus,
   Loader2,
 } from 'lucide-react'
-import { type UserDto, getFantasyTeamsByUser, getFantasyLeagueById } from '@/lib/api'
-import { getStoredUser } from '@/lib/auth'
+import { getFantasyTeamsByUser, getFantasyLeagueById } from '@/lib/api'
+import { useAuth } from '@/context/AuthContext'
 import { dummyUserLeagues, type UserLeagueTeam } from '@/data/dummy'
 
 export const Route = createFileRoute('/profile')({
@@ -53,7 +53,7 @@ function rankSuffix(n: number) {
 
 export default function ProfilePage() {
   const navigate = useNavigate()
-  const [user, setUser] = useState<UserDto | null>(getStoredUser)
+  const { user, token, login } = useAuth()
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({
     firstName: user?.firstName ?? '',
@@ -122,8 +122,7 @@ export default function ProfilePage() {
 
   function handleSave() {
     const updated = { ...user!, ...form }
-    localStorage.setItem('user', JSON.stringify(updated))
-    setUser(updated)
+    if (token) login(token, updated)
     setEditing(false)
   }
 

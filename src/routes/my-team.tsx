@@ -21,7 +21,7 @@ import {
   getFantasyRosterByUser,
   getPlayerById,
 } from '@/lib/api'
-import { getStoredUser } from '@/lib/auth'
+import { useAuth } from '@/context/AuthContext'
 
 export const Route = createFileRoute('/my-team')({
   component: MyTeamPage,
@@ -321,7 +321,7 @@ function assignSlots(players: MyTeamPlayer[]): MyTeamPlayer[] {
 }
 
 function MyTeamPage() {
-  const user = getStoredUser()
+  const { user } = useAuth()
   const [roster, setRoster] = useState<MyTeamPlayer[]>([])
   const [rosterLoading, setRosterLoading] = useState(false)
   const [draggingId, setDraggingId] = useState<string | null>(null)

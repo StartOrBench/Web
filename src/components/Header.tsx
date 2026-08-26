@@ -12,8 +12,7 @@ import {
   LogOut,
   Plus,
 } from 'lucide-react'
-import type { UserDto } from '@/lib/api'
-import { clearSession, getStoredUser } from '@/lib/auth'
+import { useAuth } from '@/context/AuthContext'
 
 const navLinks = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -24,12 +23,11 @@ const navLinks = [
 
 export default function Header() {
   const [isOpen, setIsOpen] = useState(false)
-  const [user, setUser] = useState<UserDto | null>(getStoredUser)
+  const { user, logout } = useAuth()
   const navigate = useNavigate()
 
   function handleLogout() {
-    clearSession()
-    setUser(null)
+    logout()
     navigate({ to: '/login' })
   }
 

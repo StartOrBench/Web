@@ -34,7 +34,7 @@ import {
   type TopPerformer,
 } from '@/data/dummy'
 import { getWeeklyTopFive, getFantasyRosterByUser, getPlayerById } from '@/lib/api'
-import { getStoredUser } from '@/lib/auth'
+import { useAuth } from '@/context/AuthContext'
 
 // Week 14 of the 2024 NFL regular season
 const TOP_PERFORMERS_WEEK = 14
@@ -77,7 +77,7 @@ const DEFAULT_LAYOUTS = {
 // ─── Widget: Stats Row ────────────────────────────────────────────────────────
 
 function StatsWidget() {
-  const user = getStoredUser()
+  const { user } = useAuth()
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 h-full">
@@ -326,7 +326,7 @@ const statusConfig = {
 }
 
 function MyLineupWidget() {
-  const user = getStoredUser()
+  const { user } = useAuth()
   const [starters, setStarters] = useState<import('@/data/dummy').MyTeamPlayer[]>([])
   const [loading, setLoading] = useState(false)
 
