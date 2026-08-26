@@ -33,6 +33,12 @@ const platformColors: Record<string, string> = {
   Sleeper: 'bg-purple-500/10 text-purple-400',
   ESPN: 'bg-red-500/10 text-red-400',
   Yahoo: 'bg-violet-500/10 text-violet-400',
+  Native: 'bg-green-500/10 text-green-400',
+}
+
+function providerLabel(provider: string | null): string {
+  if (!provider) return 'Native'
+  return provider.charAt(0).toUpperCase() + provider.slice(1).toLowerCase()
 }
 
 function rankSuffix(n: number) {
@@ -83,7 +89,7 @@ export default function ProfilePage() {
           leagueName: league?.leagueName ?? `League ${team.leagueId}`,
           season: league?.season ?? new Date().getFullYear(),
           scoringType: 'PPR' as const,      // not in API response — keep default
-          platform: 'Sleeper',               // not in API response — keep default
+          platform: providerLabel(league?.provider ?? null),
           numTeams: league?.numTeams ?? 0,
           teamName: team.teamName,
           rank: 0,                           // not available without fetching all teams
