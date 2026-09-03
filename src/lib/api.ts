@@ -207,6 +207,74 @@ export interface FantasyLeague {
   updatedAt: string | null
 }
 
+// ─── League ruleset ───────────────────────────────────────────────────────────
+// Mirrors the Java `RulesetV1` / `RosterConfig` / `ScoringConfig` records, which
+// are what gets serialized into a natively-created league's `leagueRules` column.
+// Provider-imported leagues store a different shape there, so validate the blob
+// with `parseRulesetV1` (src/lib/leagueRules.ts) before treating it as this type.
+
+export interface ScoringConfig {
+  passingYardsPerPoint: number
+  receptionPoints: number
+}
+
+export interface RosterConfig {
+  qb: number
+  rb: number
+  wr: number
+  te: number
+  flex: number
+  /** 0 in a standard league, 1 in a superflex league. */
+  superflex: number
+  k: number
+  def: number
+  maxRosterSize: number
+}
+
+export interface RulesetV1 {
+  schemaVersion: number
+  scoring: ScoringConfig
+  roster: RosterConfig
+}
+
+// ─── League ruleset enums ─────────────────────────────────────────────────────
+// These mirror the Java enums in fantasy.ruleset.enums — the backend deserializes
+// them by exact name, so the string values must stay identical.
+
+export type Visibility = 'PUBLIC' | 'PRIVATE'
+export type JoinPolicy = 'OPEN' | 'COMMISSIONER_INVITE'
+export type RosterPreset = 'STANDARD' | 'SUPERFLEX'
+export type ScoringPreset = 'STANDARD' | 'HALF_PPR' | 'FULL_PPR'
+
+/**
+ * Body for POST /fantasy/leagues/create — mirrors the Java `CreateLeagueDto`
+ * record. Every field is required: the backend annotates them @NotBlank/@NotNull,
+ * and it derives the ruleset (and therefore the max roster size) from the two
+ * presets, so there is no roster-size field to send.
+ *
+ * Note the plural `commissionerTeamNames` — that is the actual record component
+ * name, and Jackson matches on it exactly.
+ */
+export interface CreateLeagueRequest {
+  leagueName: string
+  season: number
+  numTeams: number
+  commissionerTeamNames: string
+  visibility: Visibility
+  joinPolicy: JoinPolicy
+  rosterPreset: RosterPreset
+  scoringPreset: ScoringPreset
+}
+
+/**
+ * Outcome of a league-creation attempt. Unlike the read helpers in this file,
+ * which collapse failures to `null`/`[]`, a form submit needs to tell the user
+ * *why* it failed — so this carries the reason instead of swallowing it.
+ */
+export type CreateLeagueResult =
+  | { ok: true; league: FantasyLeague }
+  | { ok: false; error: string }
+
 // ─── Fantasy Teams ────────────────────────────────────────────────────────────
 
 export interface FantasyTeamInfo {
@@ -383,6 +451,80 @@ export async function getFantasyLeagueById(leagueId: number): Promise<FantasyLea
   } catch (err) {
     console.error('getFantasyLeagueById error:', err)
     return null
+  }
+}
+
+/**
+ * POST /fantasy/leagues/create — creates a league with the caller as commissioner.
+ *
+ * The commissioner is taken from the JWT on the server side (`@AuthenticationPrincipal`),
+ * not from the body, so this must go through `apiFetch` to attach the bearer token.
+ */
+export async function createLeague(request: CreateLeagueRequest): Promise<CreateLeagueResult> {
+  try {
+    const res = await apiFetch('/fantasy/leagues/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    })
+
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, error: 'Your session has expired. Please log in again.' }
+    }
+    if (res.status === 400) {
+      return { ok: false, error: 'Some league settings were rejected by the server. Please review and try again.' }
+    }
+    if (!res.ok) {
+      return { ok: false, error: `Could not create the league (server returned ${res.status}).` }
+    }
+
+    return { ok: true, league: (await res.json()) as FantasyLeague }
+  } catch (err) {
+    console.error('createLeague error:', err)
+    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+  }
+}
+
+/**
+ * PUT /fantasy/leagues/invite/{leagueId} — invite a manager by email.
+ *
+ * The endpoint is currently a stub: the controller method returns `null`, which
+ * Spring turns into a 200 with an empty body. An empty 200 is therefore reported
+ * as "not implemented" rather than as success, so the UI can't claim an invite
+ * was sent when nothing happened. Remove that branch once the backend lands.
+ */
+export async function inviteToLeague(
+  leagueId: number,
+  email: string,
+): Promise<{ ok: true } | { ok: false; error: string; notImplemented?: boolean }> {
+  try {
+    const res = await apiFetch(`/fantasy/leagues/invite/${leagueId}`, {
+      method: 'PUT',
+      // @RequestBody String on the Java side — sent as text/plain, not JSON.
+      headers: { 'Content-Type': 'text/plain' },
+      body: email,
+    })
+
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, error: 'Your session has expired. Please log in again.' }
+    }
+    if (!res.ok) {
+      return { ok: false, error: `Invite failed (server returned ${res.status}).` }
+    }
+
+    const body = (await res.text()).trim()
+    if (body === '') {
+      return {
+        ok: false,
+        notImplemented: true,
+        error: 'Invites are not wired up on the server yet, so nothing was sent.',
+      }
+    }
+
+    return { ok: true }
+  } catch (err) {
+    console.error('inviteToLeague error:', err)
+    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
   }
 }
 
