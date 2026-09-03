@@ -322,7 +322,16 @@ export default function ProfilePage() {
                       {league.numTeams} teams
                     </span>
                   </div>
-                  <span className="text-xs text-gray-600">{league.season}</span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs text-gray-600">{league.season}</span>
+                    <Link
+                      to="/leagues/$leagueId"
+                      params={{ leagueId: league.leagueId }}
+                      className="text-xs font-medium text-green-400 hover:text-green-300 transition-colors"
+                    >
+                      View league
+                    </Link>
+                  </div>
                 </div>
               </div>
             )
