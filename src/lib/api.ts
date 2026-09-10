@@ -10,27 +10,17 @@ export interface UserDto {
   lastName: string
 }
 
-export interface LoginRequest {
-  login: string
-  password: string
-}
+/**
+ * Outcome of a sign-in attempt. Sign-in is the one flow where the user has to
+ * be told *why* it failed, so unlike the read helpers below it carries the
+ * reason instead of collapsing everything to `null`.
+ */
+export type AuthResult =
+  | { ok: true; token: string; user: UserDto }
+  | { ok: false; error: string }
 
-export interface RegisterRequest {
-  username: string
-  email: string
-  firstName: string
-  lastName: string
-  password: string
-}
-
-/** Result of an authentication call: the app JWT plus the user profile. */
-export interface AuthResult {
-  token: string
-  user: UserDto
-}
-
-// Backend responses carry the user id under one of these keys depending on the
-// endpoint (`/login` → userId, `/register` → Id), so normalize when mapping.
+// The Java `LoginResponse` record serializes the id as `userId`; `id`/`Id` are
+// tolerated too so a backend rename doesn't silently produce an empty user id.
 interface AuthResponse {
   token?: string
   id?: string
@@ -44,7 +34,7 @@ interface AuthResponse {
 
 function toUserDto(data: AuthResponse): UserDto {
   return {
-    id: data.id ?? data.Id ?? data.userId ?? '',
+    id: data.userId ?? data.id ?? data.Id ?? '',
     username: data.username,
     email: data.email,
     firstName: data.firstName,
@@ -66,59 +56,51 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
   return res
 }
 
-export async function registerUser(request: RegisterRequest): Promise<UserDto | null | 'conflict'> {
-  try {
-    const res = await fetch(`${BASE_URL}/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
-    })
-    if (res.status === 409) return 'conflict'
-    if (!res.ok) return null
-    const data = (await res.json()) as AuthResponse
-    return toUserDto(data)
-  } catch (err) {
-    console.error('registerUser error:', err)
-    return null
-  }
-}
-
-export async function loginUser(request: LoginRequest): Promise<AuthResult | null> {
-  try {
-    const res = await fetch(`${BASE_URL}/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
-    })
-    if (!res.ok) return null
-    const data = (await res.json()) as AuthResponse
-    if (!data.token) return null
-    return { token: data.token, user: toUserDto(data) }
-  } catch (err) {
-    console.error('loginUser error:', err)
-    return null
-  }
-}
-
 /**
  * Exchange a Google ID token (from the "Sign in with Google" flow) for the app's
  * own JWT. Posts the ID token to the backend, which verifies it with Google,
  * upserts the user, and returns a LoginResponse-shaped payload.
+ *
+ * This is the app's only sign-in path — there is no password login — so its
+ * failure modes are reported individually rather than as one generic message.
  */
-export async function loginWithGoogle(idToken: string): Promise<AuthResult | null> {
+export async function loginWithGoogle(idToken: string): Promise<AuthResult> {
+  let res: Response
   try {
-    const res = await fetch(`${BASE_URL}/oauth/google`, {
+    res = await fetch(`${BASE_URL}/oauth/google`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ idToken }),
     })
-    if (!res.ok) return null
-    const data = (await res.json()) as AuthResponse
-    if (!data.token) return null
-    return { token: data.token, user: toUserDto(data) }
   } catch (err) {
     console.error('loginWithGoogle error:', err)
-    return null
+    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+  }
+
+  if (res.status === 404 || res.status === 405) {
+    // The endpoint isn't deployed. Worth calling out explicitly: it looks
+    // identical to a rejected login otherwise, and the fix is a server change.
+    return {
+      ok: false,
+      error: 'Sign-in is unavailable: the server has no POST /oauth/google endpoint yet.',
+    }
+  }
+  if (res.status === 401 || res.status === 403) {
+    return { ok: false, error: 'Google sign-in was rejected by the server. Please try again.' }
+  }
+  if (!res.ok) {
+    return { ok: false, error: `Sign-in failed (server returned ${res.status}).` }
+  }
+
+  try {
+    const data = (await res.json()) as AuthResponse
+    if (!data.token) {
+      return { ok: false, error: 'The server did not return a session token.' }
+    }
+    return { ok: true, token: data.token, user: toUserDto(data) }
+  } catch (err) {
+    console.error('loginWithGoogle parse error:', err)
+    return { ok: false, error: 'The server returned an unreadable response.' }
   }
 }
 

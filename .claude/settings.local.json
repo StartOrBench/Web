@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find /Users/Arnaud/UoUCoding/capstone -type f -name \"*.sql\" -exec grep -l \"fantasy_team_info\\\\|user_teams_rosters\" {} \\\\;)"
+    ]
+  }
+}

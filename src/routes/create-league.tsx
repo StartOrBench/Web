@@ -133,7 +133,7 @@ function CreateLeaguePage() {
   // Creating a league needs the commissioner's JWT, so unauthenticated visitors
   // are sent to login. Redirecting in an effect keeps render side-effect free.
   useEffect(() => {
-    if (!user) navigate({ to: '/login' })
+    if (!user) navigate({ to: '/login', search: { redirect: '/create-league' } })
   }, [user, navigate])
 
   if (!user) return null
