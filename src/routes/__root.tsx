@@ -6,7 +6,7 @@ function RootLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   return (
     <>
-      {pathname !== '/login' && pathname !== '/register' && <Header />}
+      {pathname !== '/login' && <Header />}
       <Outlet />
     </>
   )

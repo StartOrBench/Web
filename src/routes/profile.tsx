@@ -113,10 +113,14 @@ export default function ProfilePage() {
     return () => { cancelled = true }
   }, [user?.id])
 
-  if (!user) {
-    navigate({ to: '/login' })
-    return null
-  }
+  // The profile is session-only, so unauthenticated visitors (including anyone
+  // whose token just expired) are sent to sign in. Redirecting in an effect
+  // keeps render side-effect free.
+  useEffect(() => {
+    if (!user) navigate({ to: '/login', search: { redirect: '/profile' } })
+  }, [user, navigate])
+
+  if (!user) return null
 
   const initials = `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase()
 
