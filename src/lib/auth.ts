@@ -131,3 +131,41 @@ export function subscribeToSession(listener: SessionListener): () => void {
     window.removeEventListener('storage', onStorage)
   }
 }
+
+// ─── First-run profile setup ──────────────────────────────────────────────────
+// Signing in with Google creates the account for you, so a brand-new user has a
+// row in the database before they've chosen anything. The backend fills the
+// required `username` column with a placeholder (`google_<subject>` — see
+// `UserRepository.findOrCreateGoogleUser`), which doubles as the flag for
+// "this person has never set up their profile".
+
+const SETUP_PLACEHOLDER_PREFIX = 'google_'
+const SETUP_DISMISSED_KEY = 'sob.setupDismissed'
+
+/** True when `user` is still carrying a generated username instead of a chosen one. */
+export function needsProfileSetup(user: UserDto | null): boolean {
+  if (!user) return false
+  const username = user.username.trim()
+  return username === '' || username.startsWith(SETUP_PLACEHOLDER_PREFIX)
+}
+
+/**
+ * Lets someone leave the setup page without choosing a username. Stored in
+ * `sessionStorage`, not `localStorage`, so the prompt comes back next visit —
+ * skipping is meant to unblock the current session, not to opt out for good.
+ */
+export function dismissProfileSetup(): void {
+  try {
+    sessionStorage.setItem(SETUP_DISMISSED_KEY, '1')
+  } catch {
+    // ignore — worst case the user is asked again on the next navigation
+  }
+}
+
+export function isProfileSetupDismissed(): boolean {
+  try {
+    return sessionStorage.getItem(SETUP_DISMISSED_KEY) === '1'
+  } catch {
+    return false
+  }
+}

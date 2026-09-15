@@ -104,6 +104,80 @@ export async function loginWithGoogle(idToken: string): Promise<AuthResult> {
   }
 }
 
+// ─── User profile ─────────────────────────────────────────────────────────────
+
+export type UpdateUserResult =
+  | { ok: true; user: UserDto }
+  | { ok: false; error: string; notImplemented?: boolean; usernameTaken?: boolean }
+
+/**
+ * PUT /user/update/{userId} — save changes to the signed-in user's own profile.
+ *
+ * The whole profile goes up, not just the changed fields: the Java handler takes
+ * a `UserDto` record, and record deserialization fills anything omitted with
+ * `null` rather than leaving it alone.
+ *
+ * Two caveats on the server side as it stands:
+ *  - The controller method is a stub that returns `null`, which Spring turns
+ *    into a 200 with an empty body. That's reported as `notImplemented` rather
+ *    than success — same as `inviteToLeague` — so the UI can't tell someone
+ *    their username was saved when nothing was written. Drop that branch once
+ *    the handler is implemented.
+ *  - It declares `@PathVariable Integer userId` while user ids are UUIDs, so a
+ *    real implementation will also need that parameter widened to `UUID`.
+ */
+export async function updateUser(
+  userId: string,
+  profile: Omit<UserDto, 'id'>,
+): Promise<UpdateUserResult> {
+  try {
+    const res = await apiFetch(`/user/update/${userId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: userId, ...profile }),
+    })
+
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, error: 'Your session has expired. Please sign in again.' }
+    }
+    if (res.status === 409) {
+      return { ok: false, usernameTaken: true, error: 'That username is already taken.' }
+    }
+    if (res.status === 404 || res.status === 405) {
+      return {
+        ok: false,
+        notImplemented: true,
+        error: 'The server has no PUT /user/update endpoint yet, so nothing was saved.',
+      }
+    }
+    if (res.status === 400) {
+      return { ok: false, error: 'The server rejected those details. Please check them and retry.' }
+    }
+    if (!res.ok) {
+      return { ok: false, error: `Could not save your profile (server returned ${res.status}).` }
+    }
+
+    const body = (await res.text()).trim()
+    if (body === '') {
+      return {
+        ok: false,
+        notImplemented: true,
+        error: 'Saving profiles is not wired up on the server yet, so nothing was saved.',
+      }
+    }
+
+    // The update endpoint returns a `UserDto`, whose id field is `Id` on the
+    // Java record; `toUserDto` already tolerates every spelling of it. Falling
+    // back to the id we just wrote to keeps a response that omits it from
+    // blanking the session's user id.
+    const saved = toUserDto(JSON.parse(body) as AuthResponse)
+    return { ok: true, user: { ...saved, id: saved.id || userId } }
+  } catch (err) {
+    console.error('updateUser error:', err)
+    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+  }
+}
+
 // ─── NFL Players (full data — from getAllActive endpoints) ────────────────────
 
 export interface NflPlayer {

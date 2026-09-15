@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as PlayersRouteImport } from './routes/players'
 import { Route as NewsRouteImport } from './routes/news'
@@ -20,6 +21,11 @@ import { Route as DemoTableRouteImport } from './routes/demo/table'
 import { Route as LeaguesLeagueIdIndexRouteImport } from './routes/leagues.$leagueId.index'
 import { Route as LeaguesLeagueIdSettingsRouteImport } from './routes/leagues.$leagueId.settings'
 
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -79,6 +85,7 @@ export interface FileRoutesByFullPath {
   '/news': typeof NewsRoute
   '/players': typeof PlayersRoute
   '/profile': typeof ProfileRoute
+  '/welcome': typeof WelcomeRoute
   '/demo/table': typeof DemoTableRoute
   '/leagues/$leagueId/settings': typeof LeaguesLeagueIdSettingsRoute
   '/leagues/$leagueId/': typeof LeaguesLeagueIdIndexRoute
@@ -91,6 +98,7 @@ export interface FileRoutesByTo {
   '/news': typeof NewsRoute
   '/players': typeof PlayersRoute
   '/profile': typeof ProfileRoute
+  '/welcome': typeof WelcomeRoute
   '/demo/table': typeof DemoTableRoute
   '/leagues/$leagueId/settings': typeof LeaguesLeagueIdSettingsRoute
   '/leagues/$leagueId': typeof LeaguesLeagueIdIndexRoute
@@ -104,6 +112,7 @@ export interface FileRoutesById {
   '/news': typeof NewsRoute
   '/players': typeof PlayersRoute
   '/profile': typeof ProfileRoute
+  '/welcome': typeof WelcomeRoute
   '/demo/table': typeof DemoTableRoute
   '/leagues/$leagueId/settings': typeof LeaguesLeagueIdSettingsRoute
   '/leagues/$leagueId/': typeof LeaguesLeagueIdIndexRoute
@@ -118,6 +127,7 @@ export interface FileRouteTypes {
     | '/news'
     | '/players'
     | '/profile'
+    | '/welcome'
     | '/demo/table'
     | '/leagues/$leagueId/settings'
     | '/leagues/$leagueId/'
@@ -130,6 +140,7 @@ export interface FileRouteTypes {
     | '/news'
     | '/players'
     | '/profile'
+    | '/welcome'
     | '/demo/table'
     | '/leagues/$leagueId/settings'
     | '/leagues/$leagueId'
@@ -142,6 +153,7 @@ export interface FileRouteTypes {
     | '/news'
     | '/players'
     | '/profile'
+    | '/welcome'
     | '/demo/table'
     | '/leagues/$leagueId/settings'
     | '/leagues/$leagueId/'
@@ -155,6 +167,7 @@ export interface RootRouteChildren {
   NewsRoute: typeof NewsRoute
   PlayersRoute: typeof PlayersRoute
   ProfileRoute: typeof ProfileRoute
+  WelcomeRoute: typeof WelcomeRoute
   DemoTableRoute: typeof DemoTableRoute
   LeaguesLeagueIdSettingsRoute: typeof LeaguesLeagueIdSettingsRoute
   LeaguesLeagueIdIndexRoute: typeof LeaguesLeagueIdIndexRoute
@@ -162,6 +175,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile': {
       id: '/profile'
       path: '/profile'
@@ -243,6 +263,7 @@ const rootRouteChildren: RootRouteChildren = {
   NewsRoute: NewsRoute,
   PlayersRoute: PlayersRoute,
   ProfileRoute: ProfileRoute,
+  WelcomeRoute: WelcomeRoute,
   DemoTableRoute: DemoTableRoute,
   LeaguesLeagueIdSettingsRoute: LeaguesLeagueIdSettingsRoute,
   LeaguesLeagueIdIndexRoute: LeaguesLeagueIdIndexRoute,
