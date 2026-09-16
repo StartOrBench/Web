@@ -14,8 +14,9 @@ import {
   Users,
   Plus,
   Loader2,
+  AlertCircle,
 } from 'lucide-react'
-import { getFantasyTeamsByUser, getFantasyLeagueById } from '@/lib/api'
+import { getFantasyTeamsByUser, getFantasyLeagueById, updateUser as saveUser } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
 import { dummyUserLeagues, type UserLeagueTeam } from '@/data/dummy'
 
@@ -53,8 +54,10 @@ function rankSuffix(n: number) {
 
 export default function ProfilePage() {
   const navigate = useNavigate()
-  const { user, token, login } = useAuth()
+  const { user, updateUser } = useAuth()
   const [editing, setEditing] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [form, setForm] = useState({
     firstName: user?.firstName ?? '',
     lastName: user?.lastName ?? '',
@@ -124,9 +127,26 @@ export default function ProfilePage() {
 
   const initials = `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase()
 
-  function handleSave() {
-    const updated = { ...user!, ...form }
-    if (token) login(token, updated)
+  async function handleSave() {
+    setSaving(true)
+    setSaveError(null)
+    // The session is updated from the server's response rather than from `form`,
+    // so what's on screen after a save is what was actually written.
+    const result = await saveUser(user!.id, {
+      firstName: form.firstName.trim(),
+      lastName: form.lastName.trim(),
+      username: form.username.trim(),
+      email: form.email.trim(),
+    })
+    setSaving(false)
+
+    if (!result.ok) {
+      // Staying in edit mode keeps the typed values around to correct.
+      setSaveError(result.error)
+      return
+    }
+
+    updateUser(result.user)
     setEditing(false)
   }
 
@@ -137,12 +157,15 @@ export default function ProfilePage() {
       username: user!.username,
       email: user!.email,
     })
+    setSaveError(null)
     setEditing(false)
   }
 
   function set(field: keyof typeof form) {
-    return (e: React.ChangeEvent<HTMLInputElement>) =>
+    return (e: React.ChangeEvent<HTMLInputElement>) => {
+      setSaveError(null)
       setForm((prev) => ({ ...prev, [field]: e.target.value }))
+    }
   }
 
   return (
@@ -157,7 +180,16 @@ export default function ProfilePage() {
           </h2>
           {!editing ? (
             <button
-              onClick={() => setEditing(true)}
+              onClick={() => {
+                setForm({
+                  firstName: user.firstName,
+                  lastName: user.lastName,
+                  username: user.username,
+                  email: user.email,
+                })
+                setSaveError(null)
+                setEditing(true)
+              }}
               className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-300 hover:text-white bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
             >
               <Pencil size={14} />
@@ -167,17 +199,19 @@ export default function ProfilePage() {
             <div className="flex items-center gap-2">
               <button
                 onClick={handleCancel}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-400 hover:text-white bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
+                disabled={saving}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-400 hover:text-white disabled:hover:text-gray-400 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors disabled:cursor-not-allowed"
               >
                 <X size={14} />
                 Cancel
               </button>
               <button
                 onClick={handleSave}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-green-600 hover:bg-green-500 rounded-lg transition-colors"
+                disabled={saving}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-green-600 hover:bg-green-500 disabled:bg-gray-700 disabled:text-gray-500 disabled:cursor-not-allowed rounded-lg transition-colors"
               >
-                <Check size={14} />
-                Save
+                {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+                {saving ? 'Saving…' : 'Save'}
               </button>
             </div>
           )}
@@ -220,6 +254,13 @@ export default function ProfilePage() {
             />
           </div>
         </div>
+
+        {saveError && (
+          <div className="flex items-start gap-2 p-3 mt-5 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-sm">
+            <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
+            <span>{saveError}</span>
+          </div>
+        )}
       </div>
 
       {/* ── My Leagues ───────────────────────────────────────────── */}

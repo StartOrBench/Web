@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { UserDto } from '@/lib/api'
-import { clearSession, getSession, setSession, subscribeToSession } from '@/lib/auth'
+import { clearSession, getSession, getToken, setSession, subscribeToSession } from '@/lib/auth'
 
 interface AuthContextValue {
   user: UserDto | null
@@ -9,6 +9,8 @@ interface AuthContextValue {
   isAuthenticated: boolean
   /** Persist a session and update React state. Called after a successful OAuth exchange. */
   login: (token: string, user: UserDto) => void
+  /** Replace the stored profile, keeping the current token. For self-edits. */
+  updateUser: (user: UserDto) => void
   /** Clear the session everywhere. */
   logout: () => void
 }
@@ -31,6 +33,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionState({ token: nextToken, user: nextUser })
   }, [])
 
+  // Profile edits hand back a fresh UserDto but no new JWT, so the token is
+  // read back rather than threaded through — that also means a call that races
+  // a logout can't resurrect a session that's already gone.
+  const updateUser = useCallback((nextUser: UserDto) => {
+    const currentToken = getToken()
+    if (!currentToken) return
+    setSession(currentToken, nextUser)
+    setSessionState({ token: currentToken, user: nextUser })
+  }, [])
+
   const logout = useCallback(() => {
     clearSession()
     setSessionState(null)
@@ -42,9 +54,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       token: session?.token ?? null,
       isAuthenticated: !!session,
       login,
+      updateUser,
       logout,
     }),
-    [session, login, logout],
+    [session, login, updateUser, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

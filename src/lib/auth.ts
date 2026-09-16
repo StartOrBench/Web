@@ -131,3 +131,60 @@ export function subscribeToSession(listener: SessionListener): () => void {
     window.removeEventListener('storage', onStorage)
   }
 }
+
+// ─── First-run profile setup ──────────────────────────────────────────────────
+// Signing in with Google creates the account for you, so a brand-new user has a
+// row in the database before they've chosen anything. The backend fills the
+// required `username` column with a placeholder (`google_<subject>` — see
+// `UserRepository.findOrCreateGoogleUser`), which doubles as the flag for
+// "this person has never set up their profile".
+
+const SETUP_PLACEHOLDER_PREFIX = 'google_'
+const SETUP_DISMISSED_KEY = 'sob.setupDismissed'
+
+/** True when `user` is still carrying a generated username instead of a chosen one. */
+export function needsProfileSetup(user: UserDto | null): boolean {
+  if (!user) return false
+  const username = user.username.trim()
+  return username === '' || username.startsWith(SETUP_PLACEHOLDER_PREFIX)
+}
+
+/**
+ * What to call `user` in the UI. The placeholder username is a database
+ * artifact — a raw Google subject id — so showing it is worse than showing
+ * nothing. Anyone who skipped setup (or is mid-signup) gets their email
+ * instead, which is at least something they recognise as theirs.
+ */
+export function displayName(user: UserDto | null): string {
+  if (!user) return ''
+  if (!needsProfileSetup(user)) return user.username.trim()
+
+  const email = user.email.trim()
+  if (email) return email
+
+  // Both missing is not a state the API should produce, but the header still
+  // has to render something rather than an empty gap next to the avatar.
+  const fullName = `${user.firstName} ${user.lastName}`.trim()
+  return fullName || 'Account'
+}
+
+/**
+ * Lets someone leave the setup page without choosing a username. Stored in
+ * `sessionStorage`, not `localStorage`, so the prompt comes back next visit —
+ * skipping is meant to unblock the current session, not to opt out for good.
+ */
+export function dismissProfileSetup(): void {
+  try {
+    sessionStorage.setItem(SETUP_DISMISSED_KEY, '1')
+  } catch {
+    // ignore — worst case the user is asked again on the next navigation
+  }
+}
+
+export function isProfileSetupDismissed(): boolean {
+  try {
+    return sessionStorage.getItem(SETUP_DISMISSED_KEY) === '1'
+  } catch {
+    return false
+  }
+}

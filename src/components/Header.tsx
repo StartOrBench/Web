@@ -12,19 +12,40 @@ import {
   LogOut,
   Plus,
 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
+import { displayName } from '@/lib/auth'
 
-const navLinks = [
+interface NavLink {
+  to: string
+  label: string
+  icon: LucideIcon
+  /**
+   * Kept in the list but not rendered. Parking a feature this way leaves its
+   * entry (and its icon import) in place, so bringing it back is deleting one
+   * property rather than reconstructing the link.
+   */
+  parked?: boolean
+}
+
+const navLinks: Array<NavLink> = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/players', label: 'Players', icon: Users },
   { to: '/my-team', label: 'My Team', icon: ShieldHalf },
-  { to: '/news', label: 'News', icon: Newspaper },
+  // News is out of scope for now. The page at /news and its dummy data are
+  // untouched — it just isn't linked from anywhere.
+  { to: '/news', label: 'News', icon: Newspaper, parked: true },
 ]
+
+const visibleNavLinks = navLinks.filter((link) => !link.parked)
 
 export default function Header() {
   const [isOpen, setIsOpen] = useState(false)
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+
+  // Falls back to the email until a username is chosen — see `displayName`.
+  const name = displayName(user)
 
   function handleLogout() {
     logout()
@@ -53,7 +74,7 @@ export default function Header() {
 
         {/* Inline nav for larger screens */}
         <nav className="hidden md:flex items-center gap-1 ml-8">
-          {navLinks.map(({ to, label, icon: Icon }) => (
+          {visibleNavLinks.map(({ to, label, icon: Icon }) => (
             <Link
               key={to}
               to={to}
@@ -82,9 +103,9 @@ export default function Header() {
                 className="flex items-center gap-2 text-sm text-gray-300 hover:text-white transition-colors"
               >
                 <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-bold text-xs uppercase">
-                  {user.username.slice(0, 2)}
+                  {name.slice(0, 2)}
                 </div>
-                <span className="hidden sm:block">{user.username}</span>
+                <span className="hidden sm:block max-w-[14rem] truncate">{name}</span>
               </Link>
               <button
                 onClick={handleLogout}
@@ -138,7 +159,7 @@ export default function Header() {
         </div>
 
         <nav className="flex-1 p-4 overflow-y-auto space-y-1">
-          {navLinks.map(({ to, label, icon: Icon }) => (
+          {visibleNavLinks.map(({ to, label, icon: Icon }) => (
             <Link
               key={to}
               to={to}
@@ -177,11 +198,13 @@ export default function Header() {
                 className="flex items-center gap-3 flex-1 min-w-0 hover:opacity-80 transition-opacity"
               >
                 <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-bold text-xs uppercase flex-shrink-0">
-                  {user.username.slice(0, 2)}
+                  {name.slice(0, 2)}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-white truncate">{user.username}</p>
-                  <p className="text-xs text-gray-400 truncate">{user.email}</p>
+                  <p className="text-sm font-semibold text-white truncate">{name}</p>
+                  {name !== user.email.trim() && (
+                    <p className="text-xs text-gray-400 truncate">{user.email}</p>
+                  )}
                 </div>
               </Link>
               <button

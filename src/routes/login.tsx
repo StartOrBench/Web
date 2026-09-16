@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { LogIn, AlertCircle, ArrowLeft } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
+import { needsProfileSetup } from '@/lib/auth'
 import GoogleSignInButton from '@/components/GoogleSignInButton'
 
 interface LoginSearch {
@@ -27,14 +28,21 @@ const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ''
 function LoginPage() {
   const navigate = useNavigate()
   const { redirect } = Route.useSearch()
-  const { isAuthenticated } = useAuth()
+  const { user, isAuthenticated } = useAuth()
   const [error, setError] = useState<string | null>(null)
 
   // Nothing to do here if a session already exists — including right after a
-  // successful sign-in, which is what sends the user on to `redirect`.
+  // successful sign-in, which is what sends the user on to `redirect`. A
+  // first-time Google user goes to setup first, carrying `redirect` along so
+  // they still land where they were headed.
   useEffect(() => {
-    if (isAuthenticated) navigate({ to: redirect ?? '/' })
-  }, [isAuthenticated, redirect, navigate])
+    if (!isAuthenticated) return
+    if (needsProfileSetup(user)) {
+      navigate({ to: '/welcome', search: { redirect: redirect ?? '/' }, replace: true })
+      return
+    }
+    navigate({ to: redirect ?? '/' })
+  }, [isAuthenticated, user, redirect, navigate])
 
   return (
     <div className="min-h-screen bg-gray-950 flex items-center justify-center p-4">
@@ -66,10 +74,9 @@ function LoginPage() {
 
           {GOOGLE_CLIENT_ID ? (
             <div className="flex justify-center">
-              <GoogleSignInButton
-                onError={setError}
-                onSuccess={() => navigate({ to: redirect ?? '/' })}
-              />
+              {/* Navigation is handled by the effect above, which sees the
+                  fresh user and can route first-timers to setup. */}
+              <GoogleSignInButton onError={setError} />
             </div>
           ) : (
             // Without a client id the Google button renders as a dead control
