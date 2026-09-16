@@ -74,6 +74,22 @@ const DEFAULT_LAYOUTS = {
   ],
 }
 
+// ─── Parked widgets ───────────────────────────────────────────────────────────
+// News is out of scope for now. Its widget, its page and its dummy data all stay
+// where they are — this set is the only thing keeping it off the dashboard, so
+// emptying it puts the widget back in its original slot.
+
+const PARKED_WIDGETS = new Set(['news-feed'])
+
+// Filtered rather than deleted so the parked widget's placement survives, and so
+// the grid isn't handed layout entries with no matching child.
+const VISIBLE_LAYOUTS = Object.fromEntries(
+  Object.entries(DEFAULT_LAYOUTS).map(([breakpoint, items]) => [
+    breakpoint,
+    items.filter((item) => !PARKED_WIDGETS.has(item.i)),
+  ]),
+) as typeof DEFAULT_LAYOUTS
+
 // ─── Widget: Stats Row ────────────────────────────────────────────────────────
 
 function StatsWidget() {
@@ -567,8 +583,10 @@ const widgetMap: Record<string, React.ReactNode> = {
   'news-feed': <NewsFeedWidget />,
 }
 
+const visibleWidgets = Object.entries(widgetMap).filter(([key]) => !PARKED_WIDGETS.has(key))
+
 function Dashboard() {
-  const [layouts, setLayouts] = useState(DEFAULT_LAYOUTS)
+  const [layouts, setLayouts] = useState(VISIBLE_LAYOUTS)
   const { width, containerRef } = useContainerWidth()
 
   return (
@@ -579,7 +597,7 @@ function Dashboard() {
           <p className="text-sm text-gray-400 mt-0.5">Week 15 · Fantasy playoffs · Drag widgets to rearrange</p>
         </div>
         <button
-          onClick={() => setLayouts(DEFAULT_LAYOUTS)}
+          onClick={() => setLayouts(VISIBLE_LAYOUTS)}
           className="flex items-center gap-2 text-xs px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg transition-colors border border-gray-700"
         >
           <RefreshCw size={12} />
@@ -595,11 +613,11 @@ function Dashboard() {
           breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
           cols={{ lg: 12, md: 10, sm: 6, xs: 4, xxs: 2 }}
           rowHeight={60}
-          onLayoutChange={(_layout, allLayouts) => setLayouts(allLayouts as typeof DEFAULT_LAYOUTS)}
+          onLayoutChange={(_layout, allLayouts) => setLayouts(allLayouts as typeof VISIBLE_LAYOUTS)}
           dragConfig={{ handle: '.drag-handle' }}
           margin={[12, 12]}
         >
-          {Object.entries(widgetMap).map(([key, widget]) => (
+          {visibleWidgets.map(([key, widget]) => (
             <div
               key={key}
               className="bg-gray-800 rounded-xl border border-gray-700 shadow-lg overflow-hidden flex flex-col"

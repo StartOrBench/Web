@@ -150,6 +150,25 @@ export function needsProfileSetup(user: UserDto | null): boolean {
 }
 
 /**
+ * What to call `user` in the UI. The placeholder username is a database
+ * artifact — a raw Google subject id — so showing it is worse than showing
+ * nothing. Anyone who skipped setup (or is mid-signup) gets their email
+ * instead, which is at least something they recognise as theirs.
+ */
+export function displayName(user: UserDto | null): string {
+  if (!user) return ''
+  if (!needsProfileSetup(user)) return user.username.trim()
+
+  const email = user.email.trim()
+  if (email) return email
+
+  // Both missing is not a state the API should produce, but the header still
+  // has to render something rather than an empty gap next to the avatar.
+  const fullName = `${user.firstName} ${user.lastName}`.trim()
+  return fullName || 'Account'
+}
+
+/**
  * Lets someone leave the setup page without choosing a username. Stored in
  * `sessionStorage`, not `localStorage`, so the prompt comes back next visit —
  * skipping is meant to unblock the current session, not to opt out for good.

@@ -108,7 +108,7 @@ export async function loginWithGoogle(idToken: string): Promise<AuthResult> {
 
 export type UpdateUserResult =
   | { ok: true; user: UserDto }
-  | { ok: false; error: string; notImplemented?: boolean; usernameTaken?: boolean }
+  | { ok: false; error: string; usernameTaken?: boolean }
 
 /**
  * PUT /user/update/{userId} — save changes to the signed-in user's own profile.
@@ -117,14 +117,10 @@ export type UpdateUserResult =
  * a `UserDto` record, and record deserialization fills anything omitted with
  * `null` rather than leaving it alone.
  *
- * Two caveats on the server side as it stands:
- *  - The controller method is a stub that returns `null`, which Spring turns
- *    into a 200 with an empty body. That's reported as `notImplemented` rather
- *    than success — same as `inviteToLeague` — so the UI can't tell someone
- *    their username was saved when nothing was written. Drop that branch once
- *    the handler is implemented.
- *  - It declares `@PathVariable Integer userId` while user ids are UUIDs, so a
- *    real implementation will also need that parameter widened to `UUID`.
+ * One server-side caveat: the controller updates first and lets the database's
+ * unique constraint on `username` decide, so a name that's already taken comes
+ * back as a 500 rather than the 409 handled below. Until it pre-checks, a
+ * collision reads as a generic server error.
  */
 export async function updateUser(
   userId: string,
@@ -143,12 +139,13 @@ export async function updateUser(
     if (res.status === 409) {
       return { ok: false, usernameTaken: true, error: 'That username is already taken.' }
     }
-    if (res.status === 404 || res.status === 405) {
-      return {
-        ok: false,
-        notImplemented: true,
-        error: 'The server has no PUT /user/update endpoint yet, so nothing was saved.',
-      }
+    if (res.status === 404) {
+      // The handler returns 404 when the update matches no row, which for a
+      // self-edit means the account is gone from under the session.
+      return { ok: false, error: 'That account no longer exists. Please sign in again.' }
+    }
+    if (res.status === 405) {
+      return { ok: false, error: 'The server rejected the request method, so nothing was saved.' }
     }
     if (res.status === 400) {
       return { ok: false, error: 'The server rejected those details. Please check them and retry.' }
@@ -159,11 +156,7 @@ export async function updateUser(
 
     const body = (await res.text()).trim()
     if (body === '') {
-      return {
-        ok: false,
-        notImplemented: true,
-        error: 'Saving profiles is not wired up on the server yet, so nothing was saved.',
-      }
+      return { ok: false, error: 'The server returned an empty response, so nothing was saved.' }
     }
 
     // The update endpoint returns a `UserDto`, whose id field is `Id` on the
