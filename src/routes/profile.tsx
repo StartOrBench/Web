@@ -169,218 +169,220 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 p-4 md:p-8 max-w-4xl mx-auto">
+    <div className="min-h-screen bg-gray-950">
+      <div className="p-4 md:p-8 max-w-4xl mx-auto">
 
-      {/* ── Profile Info ─────────────────────────────────────────── */}
-      <div className="bg-gray-800 border border-gray-700 rounded-2xl p-6 mb-6 shadow-lg">
-        <div className="flex items-start justify-between mb-6">
-          <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wide flex items-center gap-2">
-            <User size={14} />
-            Profile
-          </h2>
-          {!editing ? (
-            <button
-              onClick={() => {
-                setForm({
-                  firstName: user.firstName,
-                  lastName: user.lastName,
-                  username: user.username,
-                  email: user.email,
-                })
-                setSaveError(null)
-                setEditing(true)
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-300 hover:text-white bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
-            >
-              <Pencil size={14} />
-              Edit
-            </button>
-          ) : (
-            <div className="flex items-center gap-2">
+        {/* ── Profile Info ─────────────────────────────────────────── */}
+        <div className="bg-gray-800 border border-gray-700 rounded-2xl p-6 mb-6 shadow-lg">
+          <div className="flex items-start justify-between mb-6">
+            <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wide flex items-center gap-2">
+              <User size={14} />
+              Profile
+            </h2>
+            {!editing ? (
               <button
-                onClick={handleCancel}
-                disabled={saving}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-400 hover:text-white disabled:hover:text-gray-400 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors disabled:cursor-not-allowed"
+                onClick={() => {
+                  setForm({
+                    firstName: user.firstName,
+                    lastName: user.lastName,
+                    username: user.username,
+                    email: user.email,
+                  })
+                  setSaveError(null)
+                  setEditing(true)
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-300 hover:text-white bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
               >
-                <X size={14} />
-                Cancel
+                <Pencil size={14} />
+                Edit
               </button>
-              <button
-                onClick={handleSave}
-                disabled={saving}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-green-600 hover:bg-green-500 disabled:bg-gray-700 disabled:text-gray-500 disabled:cursor-not-allowed rounded-lg transition-colors"
-              >
-                {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-                {saving ? 'Saving…' : 'Save'}
-              </button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleCancel}
+                  disabled={saving}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-400 hover:text-white disabled:hover:text-gray-400 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors disabled:cursor-not-allowed"
+                >
+                  <X size={14} />
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-green-600 hover:bg-green-500 disabled:bg-gray-700 disabled:text-gray-500 disabled:cursor-not-allowed rounded-lg transition-colors"
+                >
+                  {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+                  {saving ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-start gap-6">
+            {/* Avatar */}
+            <div className="flex-shrink-0 w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-black text-2xl shadow-lg">
+              {initials || <User size={32} />}
+            </div>
+
+            {/* Fields */}
+            <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Field
+                label="First Name"
+                value={editing ? form.firstName : user.firstName}
+                editing={editing}
+                onChange={set('firstName')}
+              />
+              <Field
+                label="Last Name"
+                value={editing ? form.lastName : user.lastName}
+                editing={editing}
+                onChange={set('lastName')}
+              />
+              <Field
+                label="Username"
+                value={editing ? form.username : user.username}
+                editing={editing}
+                onChange={set('username')}
+                icon={<User size={13} className="text-gray-500" />}
+              />
+              <Field
+                label="Email"
+                value={editing ? form.email : user.email}
+                editing={editing}
+                onChange={set('email')}
+                type="email"
+                icon={<Mail size={13} className="text-gray-500" />}
+              />
+            </div>
+          </div>
+
+          {saveError && (
+            <div className="flex items-start gap-2 p-3 mt-5 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-sm">
+              <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
+              <span>{saveError}</span>
             </div>
           )}
         </div>
 
-        <div className="flex flex-col sm:flex-row items-start gap-6">
-          {/* Avatar */}
-          <div className="flex-shrink-0 w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-black text-2xl shadow-lg">
-            {initials || <User size={32} />}
-          </div>
-
-          {/* Fields */}
-          <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field
-              label="First Name"
-              value={editing ? form.firstName : user.firstName}
-              editing={editing}
-              onChange={set('firstName')}
-            />
-            <Field
-              label="Last Name"
-              value={editing ? form.lastName : user.lastName}
-              editing={editing}
-              onChange={set('lastName')}
-            />
-            <Field
-              label="Username"
-              value={editing ? form.username : user.username}
-              editing={editing}
-              onChange={set('username')}
-              icon={<User size={13} className="text-gray-500" />}
-            />
-            <Field
-              label="Email"
-              value={editing ? form.email : user.email}
-              editing={editing}
-              onChange={set('email')}
-              type="email"
-              icon={<Mail size={13} className="text-gray-500" />}
-            />
-          </div>
-        </div>
-
-        {saveError && (
-          <div className="flex items-start gap-2 p-3 mt-5 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-sm">
-            <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
-            <span>{saveError}</span>
-          </div>
-        )}
-      </div>
-
-      {/* ── My Leagues ───────────────────────────────────────────── */}
-      <div>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wide flex items-center gap-2">
-            <Trophy size={14} />
-            My Teams
-            {leaguesLoading && <Loader2 size={13} className="animate-spin text-gray-500" />}
-          </h2>
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-gray-600">2025 Season</span>
-            <Link
-              to="/create-league"
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-green-600 hover:bg-green-500 rounded-lg transition-colors"
-            >
-              <Plus size={14} />
-              New League
-            </Link>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {leagues.map((league) => {
-            const isBye = league.currentOpponent === 'Bye Week'
-            const winning = league.myCurrentScore > league.opponentCurrentScore
-            const tied = league.myCurrentScore === league.opponentCurrentScore
-
-            return (
-              <div
-                key={league.leagueId}
-                className="bg-gray-800 border border-gray-700 rounded-2xl p-5 shadow-lg hover:border-gray-600 transition-colors flex flex-col gap-4"
+        {/* ── My Leagues ───────────────────────────────────────────── */}
+        <div>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wide flex items-center gap-2">
+              <Trophy size={14} />
+              My Teams
+              {leaguesLoading && <Loader2 size={13} className="animate-spin text-gray-500" />}
+            </h2>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-gray-600">2025 Season</span>
+              <Link
+                to="/create-league"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-green-600 hover:bg-green-500 rounded-lg transition-colors"
               >
-                {/* Header row */}
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-bold text-white truncate">{league.teamName}</p>
-                    <p className="text-sm text-gray-400 truncate">{league.leagueName}</p>
-                  </div>
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
-                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${scoringBadgeColors[league.scoringType]}`}>
-                      {league.scoringType}
-                    </span>
-                  </div>
-                </div>
+                <Plus size={14} />
+                New League
+              </Link>
+            </div>
+          </div>
 
-                {/* Stats row */}
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="bg-gray-900 rounded-xl p-2">
-                    <p className="text-xs text-gray-500 mb-0.5">Record</p>
-                    <p className="text-sm font-bold text-white">{league.wins}-{league.losses}</p>
-                  </div>
-                  <div className="bg-gray-900 rounded-xl p-2">
-                    <p className="text-xs text-gray-500 mb-0.5">Rank</p>
-                    <p className="text-sm font-bold text-white">{rankSuffix(league.rank)}</p>
-                  </div>
-                  <div className="bg-gray-900 rounded-xl p-2">
-                    <p className="text-xs text-gray-500 mb-0.5">Pts For</p>
-                    <p className="text-sm font-bold text-white">{league.pointsFor.toFixed(0)}</p>
-                  </div>
-                </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {leagues.map((league) => {
+              const isBye = league.currentOpponent === 'Bye Week'
+              const winning = league.myCurrentScore > league.opponentCurrentScore
+              const tied = league.myCurrentScore === league.opponentCurrentScore
 
-                {/* Current matchup */}
-                <div className="bg-gray-900 rounded-xl p-3">
-                  <p className="text-xs text-gray-500 mb-2 flex items-center gap-1">
-                    <CalendarDays size={11} />
-                    Week 15 Matchup
-                  </p>
-                  {isBye ? (
-                    <div className="flex items-center gap-2 text-gray-400 text-sm">
-                      <Minus size={14} />
-                      <span>Bye Week</span>
+              return (
+                <div
+                  key={league.leagueId}
+                  className="bg-gray-800 border border-gray-700 rounded-2xl p-5 shadow-lg hover:border-gray-600 transition-colors flex flex-col gap-4"
+                >
+                  {/* Header row */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-bold text-white truncate">{league.teamName}</p>
+                      <p className="text-sm text-gray-400 truncate">{league.leagueName}</p>
                     </div>
-                  ) : (
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5">
-                        {!tied && (winning
-                          ? <TrendingUp size={14} className="text-green-400 flex-shrink-0" />
-                          : <TrendingDown size={14} className="text-red-400 flex-shrink-0" />
-                        )}
-                        <span className={`text-sm font-black ${
-                          tied ? 'text-gray-300' : winning ? 'text-green-400' : 'text-red-400'
-                        }`}>
-                          {league.myCurrentScore.toFixed(1)}
-                        </span>
-                      </div>
-                      <span className="text-xs text-gray-600 font-bold px-2">vs</span>
-                      <div className="text-right min-w-0">
-                        <span className="text-sm font-bold text-gray-300">{league.opponentCurrentScore.toFixed(1)}</span>
-                        <p className="text-xs text-gray-500 truncate">{league.currentOpponent}</p>
-                      </div>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${scoringBadgeColors[league.scoringType]}`}>
+                        {league.scoringType}
+                      </span>
                     </div>
-                  )}
-                </div>
+                  </div>
 
-                {/* Footer */}
-                <div className="flex items-center justify-between pt-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className={`text-xs font-medium px-2 py-0.5 rounded-md ${platformColors[league.platform] ?? 'bg-gray-700 text-gray-400'}`}>
-                      {league.platform}
-                    </span>
-                    <span className="flex items-center gap-1 text-xs text-gray-500">
-                      <Users size={11} />
-                      {league.numTeams} teams
-                    </span>
+                  {/* Stats row */}
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="bg-gray-900 rounded-xl p-2">
+                      <p className="text-xs text-gray-500 mb-0.5">Record</p>
+                      <p className="text-sm font-bold text-white">{league.wins}-{league.losses}</p>
+                    </div>
+                    <div className="bg-gray-900 rounded-xl p-2">
+                      <p className="text-xs text-gray-500 mb-0.5">Rank</p>
+                      <p className="text-sm font-bold text-white">{rankSuffix(league.rank)}</p>
+                    </div>
+                    <div className="bg-gray-900 rounded-xl p-2">
+                      <p className="text-xs text-gray-500 mb-0.5">Pts For</p>
+                      <p className="text-sm font-bold text-white">{league.pointsFor.toFixed(0)}</p>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs text-gray-600">{league.season}</span>
-                    <Link
-                      to="/leagues/$leagueId"
-                      params={{ leagueId: league.leagueId }}
-                      className="text-xs font-medium text-green-400 hover:text-green-300 transition-colors"
-                    >
-                      View league
-                    </Link>
+
+                  {/* Current matchup */}
+                  <div className="bg-gray-900 rounded-xl p-3">
+                    <p className="text-xs text-gray-500 mb-2 flex items-center gap-1">
+                      <CalendarDays size={11} />
+                      Week 15 Matchup
+                    </p>
+                    {isBye ? (
+                      <div className="flex items-center gap-2 text-gray-400 text-sm">
+                        <Minus size={14} />
+                        <span>Bye Week</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-1.5">
+                          {!tied && (winning
+                            ? <TrendingUp size={14} className="text-green-400 flex-shrink-0" />
+                            : <TrendingDown size={14} className="text-red-400 flex-shrink-0" />
+                          )}
+                          <span className={`text-sm font-black ${
+                            tied ? 'text-gray-300' : winning ? 'text-green-400' : 'text-red-400'
+                          }`}>
+                            {league.myCurrentScore.toFixed(1)}
+                          </span>
+                        </div>
+                        <span className="text-xs text-gray-600 font-bold px-2">vs</span>
+                        <div className="text-right min-w-0">
+                          <span className="text-sm font-bold text-gray-300">{league.opponentCurrentScore.toFixed(1)}</span>
+                          <p className="text-xs text-gray-500 truncate">{league.currentOpponent}</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Footer */}
+                  <div className="flex items-center justify-between pt-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className={`text-xs font-medium px-2 py-0.5 rounded-md ${platformColors[league.platform] ?? 'bg-gray-700 text-gray-400'}`}>
+                        {league.platform}
+                      </span>
+                      <span className="flex items-center gap-1 text-xs text-gray-500">
+                        <Users size={11} />
+                        {league.numTeams} teams
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs text-gray-600">{league.season}</span>
+                      <Link
+                        to="/leagues/$leagueId"
+                        params={{ leagueId: league.leagueId }}
+                        className="text-xs font-medium text-green-400 hover:text-green-300 transition-colors"
+                      >
+                        View league
+                      </Link>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )
-          })}
+              )
+            })}
+          </div>
         </div>
       </div>
     </div>
