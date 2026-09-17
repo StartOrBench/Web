@@ -17,10 +17,7 @@ import {
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 import { getTeamBadgeStyle, type MyTeamPlayer } from '@/data/dummy'
-import {
-  getFantasyRosterByUser,
-  getPlayerById,
-} from '@/lib/api'
+import { useMyRoster } from '@/hooks/useMyRoster'
 import { useAuth } from '@/context/AuthContext'
 
 export const Route = createFileRoute('/my-team')({
@@ -322,83 +319,20 @@ function assignSlots(players: MyTeamPlayer[]): MyTeamPlayer[] {
 
 function MyTeamPage() {
   const { user } = useAuth()
+  const { players, loading: rosterLoading } = useMyRoster()
   const [roster, setRoster] = useState<MyTeamPlayer[]>([])
-  const [rosterLoading, setRosterLoading] = useState(false)
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null)
   const [selectedPlayer, setSelectedPlayer] = useState<MyTeamPlayer | null>(null)
   const dragPayload = useRef<string | null>(null)
 
-  // Load real roster for the logged-in user directly via userId
+  // The hook hands back an unslotted roster; slotting it is this page's job.
+  // Copied into local state because drag-and-drop mutates the lineup, and a
+  // refetch (sign-in, sign-out) should reset it to the server's version.
   useEffect(() => {
-    if (!user?.id) return
-
-    let cancelled = false
-    setRosterLoading(true)
-
-    getFantasyRosterByUser(user.id).then(async (entries) => {
-      if (cancelled || entries.length === 0) {
-        if (!cancelled) setRosterLoading(false)
-        return
-      }
-
-      // Fetch player summary for each roster entry that has a playerId
-      const playerSummaries = await Promise.all(
-        entries.map((entry) =>
-          entry.playerId ? getPlayerById(entry.playerId) : Promise.resolve(null)
-        )
-      )
-
-      if (cancelled) return
-
-      const mapped: MyTeamPlayer[] = entries
-        .flatMap((entry, i) => {
-          // Defense placeholder — no endpoint yet, render with zeroed stats
-          if (!entry.playerId && entry.defId) {
-            const def: MyTeamPlayer = {
-              id: entry.defId,
-              name: entry.teamAbbr ? `${entry.teamAbbr} Defense` : 'Team Defense',
-              position: 'DEF',
-              teamKey: entry.teamAbbr ?? '',
-              teamName: entry.teamAbbr ?? '',
-              projectedPoints: 0,
-              lastWeekPoints: 0,
-              status: 'active',
-              headshotUrl: '',
-              isStarter: entry.is_starter,
-              slot: 'BN',
-            }
-            return [def]
-          }
-
-          const summary = playerSummaries[i]
-          if (!summary) return []
-          const player: MyTeamPlayer = {
-            id: entry.playerId ?? String(entry.id),
-            name: summary.name,
-            position: summary.Position,
-            teamKey: '',
-            teamName: '',
-            projectedPoints: Number(summary.projectedPoints ?? 0),
-            lastWeekPoints: Number(summary.previousWeekPoints ?? 0),
-            status: 'active',
-            headshotUrl: '',
-            isStarter: entry.is_starter,
-            slot: 'BN',
-          }
-          return [player]
-        })
-
-      if (mapped.length > 0) {
-        setRoster(assignSlots(mapped))
-      }
-      setRosterLoading(false)
-    }).catch(() => {
-      if (!cancelled) setRosterLoading(false)
-    })
-
-    return () => { cancelled = true }
-  }, [])
+    setRoster(assignSlots(players))
+    setSelectedPlayer(null)
+  }, [players])
 
   // Map slot keys to players
   const slotToPlayer: Record<string, MyTeamPlayer | undefined> = {}
@@ -483,8 +417,10 @@ function MyTeamPage() {
   const starters = roster.filter((p) => p.isStarter)
   const totalProjected = starters.reduce((s, p) => s + p.projectedPoints, 0)
 
+  // Undo any drag-and-drop edits by re-slotting the roster as it came back
+  // from the API, rather than emptying the page.
   const resetRoster = () => {
-    setRoster([])
+    setRoster(assignSlots(players))
     setSelectedPlayer(null)
   }
 

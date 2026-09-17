@@ -33,7 +33,8 @@ import {
   getTeamBadgeStyle,
   type TopPerformer,
 } from '@/data/dummy'
-import { getWeeklyTopFive, getFantasyRosterByUser, getPlayerById } from '@/lib/api'
+import { getWeeklyTopFive } from '@/lib/api'
+import { useMyRoster } from '@/hooks/useMyRoster'
 import { useAuth } from '@/context/AuthContext'
 
 // Week 14 of the 2024 NFL regular season
@@ -343,70 +344,11 @@ const statusConfig = {
 
 function MyLineupWidget() {
   const { user } = useAuth()
-  const [starters, setStarters] = useState<import('@/data/dummy').MyTeamPlayer[]>([])
-  const [loading, setLoading] = useState(false)
+  const { players, loading } = useMyRoster()
 
-  useEffect(() => {
-    if (!user?.id) return
-
-    let cancelled = false
-    setLoading(true)
-
-    getFantasyRosterByUser(user.id).then(async (entries) => {
-      if (cancelled || entries.length === 0) {
-        if (!cancelled) setLoading(false)
-        return
-      }
-
-      const summaries = await Promise.all(
-        entries.map((e) => (e.playerId ? getPlayerById(e.playerId) : Promise.resolve(null)))
-      )
-
-      if (cancelled) return
-
-      const mapped: import('@/data/dummy').MyTeamPlayer[] = entries.flatMap((entry, i) => {
-        if (!entry.playerId && entry.defId) {
-          return [{
-            id: entry.defId,
-            name: entry.teamAbbr ? `${entry.teamAbbr} Defense` : 'Team Defense',
-            position: 'DEF',
-            teamKey: entry.teamAbbr ?? '',
-            teamName: entry.teamAbbr ?? '',
-            projectedPoints: 0,
-            lastWeekPoints: 0,
-            status: 'active' as const,
-            headshotUrl: '',
-            isStarter: entry.is_starter,
-            slot: 'BN',
-          }]
-        }
-        const summary = summaries[i]
-        if (!summary) return []
-        return [{
-          id: entry.playerId ?? String(entry.id),
-          name: summary.name,
-          position: summary.Position,
-          teamKey: '',
-          teamName: '',
-          projectedPoints: Number(summary.projectedPoints ?? 0),
-          lastWeekPoints: Number(summary.previousWeekPoints ?? 0),
-          status: 'active' as const,
-          headshotUrl: '',
-          isStarter: entry.is_starter,
-          slot: 'BN',
-        }]
-      })
-
-      if (!cancelled) {
-        setStarters(mapped.filter((p) => p.isStarter))
-        setLoading(false)
-      }
-    }).catch(() => {
-      if (!cancelled) setLoading(false)
-    })
-
-    return () => { cancelled = true }
-  }, [])
+  // The widget only shows who's starting, per the flag on the roster row.
+  // (My Team re-derives slots by position instead — see `assignSlots` there.)
+  const starters = players.filter((p) => p.isStarter)
 
   return (
     <div className="h-full flex flex-col">
