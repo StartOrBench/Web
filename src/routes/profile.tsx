@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { getFantasyTeamsByUser, getFantasyLeagueById, updateUser as saveUser } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
+import { useNflWeek } from '@/hooks/useNflWeek'
 import { dummyUserLeagues, type UserLeagueTeam } from '@/data/dummy'
 
 export const Route = createFileRoute('/profile')({
@@ -55,6 +56,7 @@ function rankSuffix(n: number) {
 export default function ProfilePage() {
   const navigate = useNavigate()
   const { user, updateUser } = useAuth()
+  const week = useNflWeek()
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -328,7 +330,7 @@ export default function ProfilePage() {
                   <div className="bg-gray-900 rounded-xl p-3">
                     <p className="text-xs text-gray-500 mb-2 flex items-center gap-1">
                       <CalendarDays size={11} />
-                      Week 15 Matchup
+                      Week {week} Matchup
                     </p>
                     {isBye ? (
                       <div className="flex items-center gap-2 text-gray-400 text-sm">
