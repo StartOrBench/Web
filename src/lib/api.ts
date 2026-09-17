@@ -196,7 +196,7 @@ export interface NflPlayer {
 export interface NflPlayerSummary {
   id: string
   name: string
-  Position: string // capital P — matches the Java record field name
+  position: string
   avgFantasyPoints: number | null
   totalFantasyPoints: number | null
   projectedPoints: number | null
@@ -346,7 +346,7 @@ export interface FantasyRosterEntry {
   rosterId: string
   playerId: string | null
   defId: string | null
-  is_starter: boolean
+  isStarter: boolean
   createdAt: string | null
   updatedAt: string | null
   teamAbbr: string | null
@@ -641,4 +641,45 @@ export async function getFantasyRosterByUser(userId: string): Promise<FantasyRos
     console.error('getFantasyRosterByUser error:', err)
     return []
   }
+}
+
+// ─── Session caches ───────────────────────────────────────────────────────────
+// `/players/{id}` returns NflPlayerSummary, which carries the fantasy stats but
+// no team key and no headshot — those only exist on the fuller NflPlayer shape
+// from `/players/getAllActive`, and there is no per-player endpoint for it. So
+// the directory is fetched once and shared by everything that needs to decorate
+// a roster, rather than each caller paying for the whole list.
+
+let playerDirectory: Promise<Map<string, NflPlayer>> | null = null
+
+/** All active players keyed by `playerId`. Fetched at most once per session. */
+export function getActivePlayerDirectory(): Promise<Map<string, NflPlayer>> {
+  playerDirectory ??= getAllActivePlayers().then((players) => {
+    // An empty list means the request failed (getAllActivePlayers swallows the
+    // error and returns []) or the table is empty. Either way it isn't worth
+    // caching — drop it so the next caller retries instead of being stuck with
+    // blank badges for the rest of the session.
+    if (players.length === 0) playerDirectory = null
+    return new Map(players.map((p) => [p.playerId, p]))
+  })
+  return playerDirectory
+}
+
+const teamNames = new Map<string, Promise<string>>()
+
+/**
+ * Full display name for a team key ("KC" → "Kansas City Chiefs"), cached per
+ * key. Falls back to the key itself, which is still better than an empty badge.
+ */
+export function getTeamName(teamKey: string): Promise<string> {
+  const key = teamKey.toUpperCase()
+  let pending = teamNames.get(key)
+  if (!pending) {
+    pending = getTeamByKey(key).then((team) => {
+      if (!team) teamNames.delete(key)
+      return team?.fullName ?? key
+    })
+    teamNames.set(key, pending)
+  }
+  return pending
 }

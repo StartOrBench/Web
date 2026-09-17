@@ -32,7 +32,7 @@ export const Route = createFileRoute('/players')({
 })
 
 type BrowseSortKey = 'fullName' | 'position' | 'teamKey' | 'experience' | 'weight'
-type SearchSortKey = 'name' | 'Position' | 'avgFantasyPoints' | 'projectedPoints'
+type SearchSortKey = 'name' | 'position' | 'avgFantasyPoints' | 'projectedPoints'
 type SortDir = 'asc' | 'desc'
 type AvailFilter = 'all' | 'available' | 'rostered'
 
@@ -188,7 +188,7 @@ function SearchDetailPanel({
           <div>
             <h3 className="text-xl font-black text-white">{player.name}</h3>
             <div className="flex items-center gap-2 mt-1">
-              <PositionBadge position={player.Position} />
+              <PositionBadge position={player.position} />
             </div>
           </div>
         </div>
@@ -341,7 +341,7 @@ function PlayersPage() {
 
   // ── Filtered + sorted search results ─────────────────────────────────────────
   const filteredSearch = searchResults
-    .filter((p) => posFilter === 'All' || p.Position === posFilter)
+    .filter((p) => posFilter === 'All' || p.position === posFilter)
     .filter((p) => {
       if (availFilter === 'all') return true
       const isRostered = rosteredNames.has(p.name)
@@ -350,7 +350,7 @@ function PlayersPage() {
     .sort((a, b) => {
       const mul = sortDir === 'asc' ? 1 : -1
       if (searchSortKey === 'name') return mul * a.name.localeCompare(b.name)
-      if (searchSortKey === 'Position') return mul * a.Position.localeCompare(b.Position)
+      if (searchSortKey === 'position') return mul * a.position.localeCompare(b.position)
       if (searchSortKey === 'avgFantasyPoints')
         return mul * ((a.avgFantasyPoints ?? 0) - (b.avgFantasyPoints ?? 0))
       if (searchSortKey === 'projectedPoints')
@@ -440,7 +440,7 @@ function PlayersPage() {
               <Filter size={13} className="text-gray-500 flex-shrink-0" />
               {POSITIONS.map((pos) => {
                 const count = isSearchMode && hasSearched && !searchLoading
-                  ? pos === 'All' ? searchResults.length : searchResults.filter((p) => p.Position === pos).length
+                  ? pos === 'All' ? searchResults.length : searchResults.filter((p) => p.position === pos).length
                   : !isSearchMode && !browseLoading && pos !== 'All' && posFilter === pos
                   ? browseResults.length
                   : null
@@ -622,7 +622,7 @@ function PlayersPage() {
                         </SortBtn>
                       </th>
                       <th className="px-4 py-3 text-left">
-                        <SortBtn col="Position" activeKey={searchSortKey} dir={sortDir} onSort={handleSearchSort}>
+                        <SortBtn col="position" activeKey={searchSortKey} dir={sortDir} onSort={handleSearchSort}>
                           Pos
                         </SortBtn>
                       </th>
@@ -658,7 +658,7 @@ function PlayersPage() {
                             <p className="font-semibold text-white">{player.name}</p>
                           </td>
                           <td className="px-4 py-3">
-                            <PositionBadge position={player.Position} />
+                            <PositionBadge position={player.position} />
                           </td>
                           <td className="px-4 py-3 text-right font-semibold text-green-400">
                             {player.avgFantasyPoints != null ? player.avgFantasyPoints.toFixed(1) : '—'}
