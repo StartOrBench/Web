@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ResponsiveGridLayout, useContainerWidth } from 'react-grid-layout'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   Trophy,
   TrendingUp,
@@ -35,10 +35,8 @@ import {
 } from '@/data/dummy'
 import { getWeeklyTopFive } from '@/lib/api'
 import { useMyRoster } from '@/hooks/useMyRoster'
+import { useNflWeek } from '@/hooks/useNflWeek'
 import { useAuth } from '@/context/AuthContext'
-
-// Week 14 of the 2024 NFL regular season
-const TOP_PERFORMERS_WEEK = 14
 
 export const Route = createFileRoute('/')({
   component: Dashboard,
@@ -95,6 +93,7 @@ const VISIBLE_LAYOUTS = Object.fromEntries(
 
 function StatsWidget() {
   const { user } = useAuth()
+  const week = useNflWeek()
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 h-full">
@@ -116,7 +115,7 @@ function StatsWidget() {
       <StatCard
         label="Projected Pts"
         value="0.0"
-        subValue="Week 15 lineup"
+        subValue={`Week ${week} lineup`}
         icon={Zap}
         iconColor="text-blue-400"
       />
@@ -134,6 +133,7 @@ function StatsWidget() {
 // ─── Widget: Current Matchup ──────────────────────────────────────────────────
 
 function MatchupWidget() {
+  const week = useNflWeek()
   const matchup = dummyMatchups[0]!
   const diff = matchup.homeScore - matchup.awayScore
   const isWinning = diff > 0
@@ -142,7 +142,7 @@ function MatchupWidget() {
     <div className="h-full flex flex-col">
       <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-4 flex items-center gap-2">
         <Activity size={14} />
-        Week 15 Matchup
+        Week {week} Matchup
       </h3>
 
       <div className="flex-1 flex flex-col justify-center">
@@ -260,9 +260,23 @@ function StandingsWidget() {
 // ─── Widget: Top Performers ────────────────────────────────────────────────────
 
 function TopPerformersWidget() {
+  const currentWeek = useNflWeek()
   const [performers, setPerformers] = useState<TopPerformer[]>(dummyTopPerformers)
-  const [week, setWeek] = useState(TOP_PERFORMERS_WEEK)
+  const [week, setWeek] = useState(currentWeek)
   const [loading, setLoading] = useState(false)
+  // The live week lands a tick after the calendar estimate, so the widget has to
+  // follow it — but only until the user steps the week themselves, or their
+  // choice would be yanked back out from under them.
+  const stepped = useRef(false)
+
+  useEffect(() => {
+    if (!stepped.current) setWeek(currentWeek)
+  }, [currentWeek])
+
+  const step = (delta: number) => {
+    stepped.current = true
+    setWeek((w) => Math.min(18, Math.max(1, w + delta)))
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -293,7 +307,7 @@ function TopPerformersWidget() {
         Top Performers
         <div className="ml-auto flex items-center gap-1">
           <button
-            onClick={() => setWeek((w) => Math.max(1, w - 1))}
+            onClick={() => step(-1)}
             disabled={week <= 1 || loading}
             className="text-gray-600 hover:text-gray-400 disabled:opacity-30 transition-colors text-xs px-1"
           >
@@ -301,7 +315,7 @@ function TopPerformersWidget() {
           </button>
           <span className="text-gray-600 normal-case font-normal text-xs">Wk {week}</span>
           <button
-            onClick={() => setWeek((w) => Math.min(18, w + 1))}
+            onClick={() => step(1)}
             disabled={week >= 18 || loading}
             className="text-gray-600 hover:text-gray-400 disabled:opacity-30 transition-colors text-xs px-1"
           >
@@ -530,13 +544,17 @@ const visibleWidgets = Object.entries(widgetMap).filter(([key]) => !PARKED_WIDGE
 function Dashboard() {
   const [layouts, setLayouts] = useState(VISIBLE_LAYOUTS)
   const { width, containerRef } = useContainerWidth()
+  const week = useNflWeek()
+  // Weeks 15-17 are the standard fantasy playoff window; before that the header
+  // shouldn't claim a phase the league isn't in.
+  const phase = week >= 15 ? 'Fantasy playoffs' : 'Regular season'
 
   return (
     <div className="min-h-screen bg-gray-950 p-4" ref={containerRef}>
       <div className="mb-4 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-black text-white">Dashboard</h1>
-          <p className="text-sm text-gray-400 mt-0.5">Week 15 · Fantasy playoffs · Drag widgets to rearrange</p>
+          <p className="text-sm text-gray-400 mt-0.5">Week {week} · {phase} · Drag widgets to rearrange</p>
         </div>
         <button
           onClick={() => setLayouts(VISIBLE_LAYOUTS)}
