@@ -3,7 +3,10 @@
     "allow": [
       "Bash(find /Users/Arnaud/UoUCoding/capstone -type f -name \"*.sql\" -exec grep -l \"fantasy_team_info\\\\|user_teams_rosters\" {} \\\\;)",
       "Bash(pkill -f \"vite --port 3000\")",
-      "Bash(npm run *)"
+      "Bash(npm run *)",
+      "Read(//Users/Arnaud/UoUCoding/capstone/springapi/**)",
+      "Bash(javap -p -c target/classes/com/example/StartOrBenchAPI/config/SecurityConfig.class)",
+      "Bash(javap -p -c target/classes/com/example/StartOrBenchAPI/security/JwtAuthenticationFilter.class)"
     ]
   }
 }
