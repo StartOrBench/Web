@@ -55,15 +55,16 @@ export default function Header() {
   return (
     <>
       <header className="sticky top-0 z-40 flex items-center h-16 px-4 bg-gray-900 border-b border-gray-700 shadow-lg">
+        {/* The drawer it opens is `md:hidden`, so the trigger hides with it. */}
         <button
           onClick={() => setIsOpen(true)}
-          className="p-2 hover:bg-gray-700 rounded-lg transition-colors text-gray-300 hover:text-white"
+          className="p-2 hover:bg-gray-700 rounded-lg transition-colors text-gray-300 hover:text-white md:hidden"
           aria-label="Open menu"
         >
           <Menu size={22} />
         </button>
 
-        <Link to="/" className="flex items-center gap-2 ml-3" onClick={() => setIsOpen(false)}>
+        <Link to="/" className="flex items-center gap-2 ml-3 md:ml-0" onClick={() => setIsOpen(false)}>
           <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-green-400 to-emerald-600 shadow">
             <Trophy size={16} className="text-white" />
           </div>
