@@ -240,6 +240,80 @@ export interface NflWeeklyLeader {
   prevWeekPoints: number
 }
 
+// ─── Season Stats ─────────────────────────────────────────────────────────────
+
+/**
+ * A player's full season line. Mirrors the Java `NflPlayerSeasonStatsDto` — the
+ * `BigDecimal` columns there arrive as JSON numbers, and any of them can be
+ * `null` because the underlying table leaves the derived rate/share columns
+ * empty for players who never touched the ball.
+ *
+ * There is exactly one row per player per season, so this resolves to a single
+ * object rather than a list.
+ */
+export interface NflPlayerSeasonStats {
+  playerId: string
+  team: string
+  season: number
+  games: number
+
+  // Passing
+  completions: number
+  attempts: number
+  passingYards: number
+  passingTds: number
+  passingInterceptions: number
+  sacksSuffered: number
+  sackYardsLost: number
+  sackFumbles: number
+  sackFumblesLost: number
+  passingAirYards: number
+  passingYardsAfterCatch: number
+  passingFirstDowns: number
+  passingEpa: number | null
+  passing2ptConversions: number
+  pacr: number | null
+  dakota: number | null
+
+  // Rushing
+  carries: number
+  rushingYards: number
+  rushingTds: number
+  rushingFumbles: number
+  rushingFumblesLost: number
+  rushingFirstDowns: number
+  rushingEpa: number | null
+  rushing2ptConversions: number
+
+  // Receiving
+  receptions: number
+  targets: number
+  receivingYards: number
+  receivingTds: number
+  receivingFumbles: number
+  receivingFumblesLost: number
+  receivingAirYards: number
+  receivingYardsAfterCatch: number
+  receivingFirstDowns: number
+  receivingEpa: number | null
+  receiving2ptConversions: number
+  racr: number | null
+  wopr: number | null
+
+  // Fantasy & shares
+  specialTeamsTds: number
+  fantasyPoints: number | null
+  fantasyPointsPpr: number | null
+  targetShare: number | null
+  airYardsShare: number | null
+  yacShare: number | null
+  receivingYardsShare: number | null
+  receivingTdsShare: number | null
+  receivingFirstDownShare: number | null
+  dom: number | null
+  fantasyPprShare: number | null
+}
+
 // ─── Fantasy Leagues ──────────────────────────────────────────────────────────
 
 export interface FantasyLeague {
@@ -488,6 +562,29 @@ export async function getWeeklyTopFive(week: number): Promise<NflWeeklyLeader[]>
   }
 }
 
+/**
+ * GET /stats/{season}/playerStats/{playerId} — one player's full season line.
+ *
+ * Returns `null` on a 404, which is the ordinary case rather than an error: a
+ * season that hasn't been played yet (or a player who didn't appear in it) has
+ * no row, so callers should fall back to an earlier season instead of treating
+ * this as a failure.
+ */
+export async function getPlayerSeasonStats(
+  playerId: string,
+  season: number,
+): Promise<NflPlayerSeasonStats | null> {
+  try {
+    const res = await fetch(`${BASE_URL}/stats/${season}/playerStats/${playerId}`)
+    if (res.status === 404) return null
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getPlayerSeasonStats error:', err)
+    return null
+  }
+}
+
 // ─── Fantasy League endpoints ─────────────────────────────────────────────────
 
 /** GET /fantasy/leagues/{leagueId} */
@@ -665,21 +762,30 @@ export function getActivePlayerDirectory(): Promise<Map<string, NflPlayer>> {
   return playerDirectory
 }
 
-const teamNames = new Map<string, Promise<string>>()
+const teams = new Map<string, Promise<NflTeam | null>>()
+
+/**
+ * `/teams/{key}` memoised per key, so the several things that need a team's
+ * name, city, or colors on one screen share a single round trip. A failed
+ * lookup is evicted rather than cached, letting the next caller retry.
+ */
+export function getTeam(teamKey: string): Promise<NflTeam | null> {
+  const key = teamKey.toUpperCase()
+  let pending = teams.get(key)
+  if (!pending) {
+    pending = getTeamByKey(key).then((team) => {
+      if (!team) teams.delete(key)
+      return team
+    })
+    teams.set(key, pending)
+  }
+  return pending
+}
 
 /**
  * Full display name for a team key ("KC" → "Kansas City Chiefs"), cached per
  * key. Falls back to the key itself, which is still better than an empty badge.
  */
 export function getTeamName(teamKey: string): Promise<string> {
-  const key = teamKey.toUpperCase()
-  let pending = teamNames.get(key)
-  if (!pending) {
-    pending = getTeamByKey(key).then((team) => {
-      if (!team) teamNames.delete(key)
-      return team?.fullName ?? key
-    })
-    teamNames.set(key, pending)
-  }
-  return pending
+  return getTeam(teamKey).then((team) => team?.fullName ?? teamKey.toUpperCase())
 }
