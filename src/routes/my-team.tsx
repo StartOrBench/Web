@@ -9,13 +9,13 @@ import {
   Minus,
   GripVertical,
   RotateCcw,
-  Info,
   Loader2,
   Users,
 } from 'lucide-react'
 
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
+import PlayerCardModal from '@/components/PlayerCardModal'
 import { getTeamBadgeStyle, type MyTeamPlayer } from '@/data/dummy'
 import { useMyRoster } from '@/hooks/useMyRoster'
 import { useAuth } from '@/context/AuthContext'
@@ -203,82 +203,6 @@ function RosterSlot({
   )
 }
 
-// ─── Player Detail Sidebar ───────────────────────────────────────────────────
-
-function PlayerSidebar({
-  player,
-  onClose,
-}: {
-  player: MyTeamPlayer
-  onClose: () => void
-}) {
-  const { icon: StatusIcon, color, label } = statusConfig[player.status]
-  const diff = player.projectedPoints - player.lastWeekPoints
-
-  return (
-    <div className="bg-gray-800 border border-gray-700 rounded-xl p-5 sticky top-4">
-      <div className="flex items-start justify-between mb-4">
-        <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide">Player Detail</h3>
-        <button
-          onClick={onClose}
-          className="text-xs text-gray-500 hover:text-gray-300 transition-colors"
-        >
-          ✕
-        </button>
-      </div>
-
-      <div className="flex flex-col items-center text-center mb-4">
-        <PlayerHeadshot
-          src={player.headshotUrl}
-          alt={player.name}
-          size={72}
-          className="rounded-xl border-2 border-gray-600 mb-3"
-        />
-        <h2 className="text-lg font-black text-white">{player.name}</h2>
-        <div className="flex items-center gap-2 mt-1">
-          <PositionBadge position={player.position} />
-          <span className="text-sm font-semibold px-1.5 py-0.5 rounded" style={getTeamBadgeStyle(player.teamKey)}>
-              {player.teamName}
-            </span>
-        </div>
-        <div className={`flex items-center gap-1 mt-2 ${color}`}>
-          <StatusIcon size={14} />
-          <span className="text-xs font-medium">{label}</span>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 mb-4">
-        <div className="bg-gray-700/50 rounded-lg p-3 text-center">
-          <p className="text-xs text-gray-400 mb-1">Projected</p>
-          <p className="text-xl font-black text-white">{player.projectedPoints.toFixed(1)}</p>
-        </div>
-        <div className="bg-gray-700/50 rounded-lg p-3 text-center">
-          <p className="text-xs text-gray-400 mb-1">Last Week</p>
-          <p className="text-xl font-black text-gray-300">{player.lastWeekPoints.toFixed(1)}</p>
-        </div>
-      </div>
-
-      <div className={`flex items-center justify-center gap-1 text-xs py-2 px-3 rounded-lg ${
-        diff > 0 ? 'bg-green-500/10 text-green-400' :
-        diff < 0 ? 'bg-red-500/10 text-red-400' :
-        'bg-gray-700/50 text-gray-400'
-      }`}>
-        {diff > 0 ? <TrendingUp size={13} /> : diff < 0 ? <TrendingDown size={13} /> : <Minus size={13} />}
-        <span>
-          {diff > 0 ? '+' : ''}{diff.toFixed(1)} pts vs last week
-        </span>
-      </div>
-
-      <div className="mt-4 pt-4 border-t border-gray-700">
-        <p className="text-xs text-gray-500 flex items-center gap-1">
-          <Info size={11} />
-          Drag the card to move this player to a different slot
-        </p>
-      </div>
-    </div>
-  )
-}
-
 // ─── My Team Page ─────────────────────────────────────────────────────────────
 
 // Slot-assignment heuristic: pick the best matching starter slot for a player
@@ -414,6 +338,13 @@ function MyTeamPage() {
     })
   }
 
+  // A team defense is rostered by `defId` and has no row in `nfl_players`, so
+  // there is nothing for the card to fetch — the roster row is all there is.
+  const openCard = (player: MyTeamPlayer) => {
+    if (player.position === 'DEF') return
+    setSelectedPlayer(player)
+  }
+
   const starters = roster.filter((p) => p.isStarter)
   const totalProjected = starters.reduce((s, p) => s + p.projectedPoints, 0)
 
@@ -478,7 +409,7 @@ function MyTeamPage() {
       </div>
 
       <div className="px-4 sm:px-6 py-6">
-        <div className={`flex gap-6 ${selectedPlayer ? 'flex-col lg:flex-row' : ''}`}>
+        <div className="flex gap-6">
           {/* Roster column */}
           <div className="flex-1 min-w-0">
             {/* Starters */}
@@ -505,7 +436,7 @@ function MyTeamPage() {
                       onDragOver={handleDragOver}
                       onDragLeave={handleDragLeave}
                       onDrop={handleDrop}
-                      onClick={setSelectedPlayer}
+                      onClick={openCard}
                     />
                   )
                 })}
@@ -532,7 +463,7 @@ function MyTeamPage() {
                       onDragOver={handleDragOver}
                       onDragLeave={handleDragLeave}
                       onDrop={handleDrop}
-                      onClick={setSelectedPlayer}
+                      onClick={openCard}
                     />
                   )
                 })}
@@ -560,7 +491,7 @@ function MyTeamPage() {
                       onDragOver={handleDragOver}
                       onDragLeave={handleDragLeave}
                       onDrop={handleDrop}
-                      onClick={setSelectedPlayer}
+                      onClick={openCard}
                     />
                   )
                 })}
@@ -581,17 +512,21 @@ function MyTeamPage() {
             </div>
           </div>
 
-          {/* Sidebar */}
-          {selectedPlayer && (
-            <div className="lg:w-72 flex-shrink-0">
-              <PlayerSidebar
-                player={selectedPlayer}
-                onClose={() => setSelectedPlayer(null)}
-              />
-            </div>
-          )}
         </div>
       </div>
+
+      {selectedPlayer && (
+        <PlayerCardModal
+          playerId={selectedPlayer.id}
+          seed={{
+            name: selectedPlayer.name,
+            position: selectedPlayer.position,
+            teamKey: selectedPlayer.teamKey,
+            headshotUrl: selectedPlayer.headshotUrl,
+          }}
+          onClose={() => setSelectedPlayer(null)}
+        />
+      )}
     </div>
   )
 }

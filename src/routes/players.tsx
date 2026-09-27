@@ -9,14 +9,10 @@ import {
   ChevronDown,
   ChevronsUpDown,
   Filter,
-  Scale,
-  Ruler,
-  Calendar,
-  Star,
   ServerOff,
-  BarChart2,
 } from 'lucide-react'
 
+import type { PlayerCardSeed } from '@/hooks/usePlayerCard'
 import {
   searchPlayersByName,
   getActivePlayersByPositionAll,
@@ -26,6 +22,7 @@ import {
 import { getTeamBadgeStyle, dummyMyTeam } from '@/data/dummy'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
+import PlayerCardModal from '@/components/PlayerCardModal'
 
 export const Route = createFileRoute('/players')({
   component: PlayersPage,
@@ -54,174 +51,15 @@ function useDebounce<T>(value: T, delay: number): T {
   return debouncedValue
 }
 
-// ─── Browse Mode: Full Player Detail Panel ────────────────────────────────────
+// ─── Selection ────────────────────────────────────────────────────────────────
 
-function BrowseDetailPanel({
-  player,
-  onClose,
-}: {
-  player: NflPlayer
-  onClose: () => void
-}) {
-  return (
-    <div className="fixed inset-y-0 right-0 w-full sm:w-96 bg-gray-900 border-l border-gray-700 shadow-2xl z-30 flex flex-col overflow-y-auto">
-      <div className="flex items-center justify-between p-4 border-b border-gray-700 sticky top-0 bg-gray-900">
-        <h2 className="text-lg font-bold text-white">Player Profile</h2>
-        <button
-          onClick={onClose}
-          className="p-2 hover:bg-gray-700 rounded-lg text-gray-400 hover:text-white transition-colors"
-        >
-          <X size={18} />
-        </button>
-      </div>
-
-      <div className="p-6">
-        <div className="flex items-center gap-4 mb-6">
-          <PlayerHeadshot
-            src={player.headshotUrl}
-            alt={player.fullName}
-            size={80}
-            className="rounded-xl border-2 border-gray-600"
-          />
-          <div>
-            <h3 className="text-xl font-black text-white">{player.fullName}</h3>
-            <div className="flex items-center gap-2 mt-1">
-              <PositionBadge position={player.position} />
-              <div className="flex items-center gap-2 mt-1">
-                <span className="text-sm text-gray-400">#{player.number}</span>
-                <span className="text-xs font-semibold font-mono px-1.5 py-0.5 rounded" style={getTeamBadgeStyle(player.teamKey)}>
-                  {player.teamKey}
-                </span>
-              </div>
-            </div>
-            <span
-              className={`inline-block mt-2 text-xs px-2 py-0.5 rounded font-medium ${
-                player.active ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
-              }`}
-            >
-              {player.status}
-            </span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 mb-6">
-          {[
-            { label: 'Height', value: player.height, icon: Ruler },
-            { label: 'Weight', value: `${player.weight} lbs`, icon: Scale },
-            {
-              label: 'Experience',
-              value: player.experience === 0 ? 'Rookie' : `${player.experience} yr${player.experience !== 1 ? 's' : ''}`,
-              icon: Star,
-            },
-            {
-              label: 'Birthdate',
-              value: new Date(player.birthdate).toLocaleDateString('en-US', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              }),
-              icon: Calendar,
-            },
-          ].map(({ label, value, icon: Icon }) => (
-            <div key={label} className="bg-gray-800 rounded-lg p-3 border border-gray-700">
-              <div className="flex items-center gap-1.5 text-gray-400 mb-1">
-                <Icon size={12} />
-                <span className="text-xs">{label}</span>
-              </div>
-              <p className="text-sm font-semibold text-white">{value}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="bg-gray-800 rounded-lg p-3 border border-gray-700">
-          <p className="text-xs text-gray-500 mb-2 font-medium uppercase tracking-wide">API Data</p>
-          <div className="space-y-1 text-xs">
-            <div className="flex justify-between">
-              <span className="text-gray-400">Player ID</span>
-              <span className="text-gray-200 font-mono truncate ml-2">{player.playerId}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-400">Position Category</span>
-              <span className="text-gray-200">{player.posCategory}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-400">Team Key</span>
-              <span className="text-gray-200">{player.teamKey}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ─── Search Mode: Fantasy Stats Detail Panel ──────────────────────────────────
-
-function SearchDetailPanel({
-  player,
-  onClose,
-}: {
-  player: NflPlayerSummary
-  onClose: () => void
-}) {
-  const fmt = (v: number | null) => (v != null ? v.toFixed(1) : '—')
-
-  return (
-    <div className="fixed inset-y-0 right-0 w-full sm:w-96 bg-gray-900 border-l border-gray-700 shadow-2xl z-30 flex flex-col overflow-y-auto">
-      <div className="flex items-center justify-between p-4 border-b border-gray-700 sticky top-0 bg-gray-900">
-        <h2 className="text-lg font-bold text-white">Player Stats</h2>
-        <button
-          onClick={onClose}
-          className="p-2 hover:bg-gray-700 rounded-lg text-gray-400 hover:text-white transition-colors"
-        >
-          <X size={18} />
-        </button>
-      </div>
-
-      <div className="p-6">
-        <div className="flex items-center gap-4 mb-6">
-          <div className="w-20 h-20 rounded-xl border-2 border-gray-600 bg-gray-800 flex items-center justify-center">
-            <span className="text-2xl font-black text-gray-500">
-              {player.name.charAt(0)}
-            </span>
-          </div>
-          <div>
-            <h3 className="text-xl font-black text-white">{player.name}</h3>
-            <div className="flex items-center gap-2 mt-1">
-              <PositionBadge position={player.position} />
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 mb-6">
-          {[
-            { label: 'Avg Fantasy Pts', value: fmt(player.avgFantasyPoints) },
-            { label: 'Projected Pts', value: fmt(player.projectedPoints) },
-            { label: 'Total Season Pts', value: fmt(player.totalFantasyPoints) },
-            { label: 'Last Week Pts', value: fmt(player.previousWeekPoints) },
-          ].map(({ label, value }) => (
-            <div key={label} className="bg-gray-800 rounded-lg p-3 border border-gray-700">
-              <div className="flex items-center gap-1.5 text-gray-400 mb-1">
-                <BarChart2 size={12} />
-                <span className="text-xs">{label}</span>
-              </div>
-              <p className="text-sm font-semibold text-white">{value}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="bg-gray-800 rounded-lg p-3 border border-gray-700">
-          <p className="text-xs text-gray-500 mb-2 font-medium uppercase tracking-wide">API Data</p>
-          <div className="space-y-1 text-xs">
-            <div className="flex justify-between">
-              <span className="text-gray-400">Player ID</span>
-              <span className="text-gray-200 font-mono truncate ml-2">{player.id}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
+// Both modes open the same card, and each carries a different slice of what it
+// needs: browse rows hold the full player record, search rows only the summary.
+// The id is what the card fetches on; the rest just seeds it so the first paint
+// isn't blank.
+interface Selection {
+  playerId: string
+  seed: PlayerCardSeed
 }
 
 // ─── Main Players Page ────────────────────────────────────────────────────────
@@ -239,9 +77,9 @@ function PlayersPage() {
   const [searchError, setSearchError] = useState(false)
   const [hasSearched, setHasSearched] = useState(false)
 
-  // Selection state (one per mode)
-  const [selectedBrowse, setSelectedBrowse] = useState<NflPlayer | null>(null)
-  const [selectedSearch, setSelectedSearch] = useState<NflPlayerSummary | null>(null)
+  // The clicked player, in either mode — one piece of state because one card
+  // renders both.
+  const [selected, setSelected] = useState<Selection | null>(null)
 
   // Filters
   const [posFilter, setPosFilter] = useState('All')
@@ -265,7 +103,7 @@ function PlayersPage() {
     }
     let cancelled = false
     setBrowseLoading(true)
-    setSelectedBrowse(null)
+    setSelected(null)
     getActivePlayersByPositionAll(posFilter).then((results) => {
       if (!cancelled) {
         setBrowseResults(results)
@@ -287,7 +125,7 @@ function PlayersPage() {
     let cancelled = false
     setSearchLoading(true)
     setSearchError(false)
-    setSelectedSearch(null)
+    setSelected(null)
 
     searchPlayersByName(trimmed)
       .then((results) => {
@@ -392,12 +230,12 @@ function PlayersPage() {
     )
   }
 
-  const hasDetailPanel = selectedBrowse !== null || selectedSearch !== null
   const isLoading = isSearchMode ? searchLoading : browseLoading
 
   return (
     <div className="min-h-screen bg-gray-950">
-      <div className={`flex flex-col h-full ${hasDetailPanel ? 'pr-0 sm:pr-96' : ''} transition-all`}>
+      {/* The card opens as an overlay, so the table keeps its full width. */}
+      <div className="flex flex-col h-full">
         {/* Page header */}
         <div className="bg-gray-900 border-b border-gray-700 px-4 sm:px-6 py-4">
           <h1 className="text-2xl font-black text-white mb-1">Players</h1>
@@ -642,11 +480,16 @@ function PlayersPage() {
                   </thead>
                   <tbody className="divide-y divide-gray-800">
                     {filteredSearch.map((player, idx) => {
-                      const isSelected = selectedSearch?.id === player.id
+                      const isSelected = selected?.playerId === player.id
                       return (
                         <tr
                           key={player.id}
-                          onClick={() => setSelectedSearch(isSelected ? null : player)}
+                          onClick={() =>
+                            setSelected({
+                              playerId: player.id,
+                              seed: { name: player.name, position: player.position },
+                            })
+                          }
                           className={`cursor-pointer transition-colors ${
                             isSelected
                               ? 'bg-green-500/10 border-l-2 border-green-500'
@@ -730,11 +573,22 @@ function PlayersPage() {
                   </thead>
                   <tbody className="divide-y divide-gray-800">
                     {filteredBrowse.map((player, idx) => {
-                      const isSelected = selectedBrowse?.playerId === player.playerId
+                      const isSelected = selected?.playerId === player.playerId
                       return (
                         <tr
                           key={player.playerId}
-                          onClick={() => setSelectedBrowse(isSelected ? null : player)}
+                          onClick={() =>
+                            setSelected({
+                              playerId: player.playerId,
+                              seed: {
+                                name: player.fullName,
+                                position: player.position,
+                                teamKey: player.teamKey,
+                                number: player.number,
+                                headshotUrl: player.headshotUrl,
+                              },
+                            })
+                          }
                           className={`cursor-pointer transition-colors ${
                             isSelected
                               ? 'bg-green-500/10 border-l-2 border-green-500'
@@ -803,31 +657,13 @@ function PlayersPage() {
         </div>
       </div>
 
-      {/* Detail panels */}
-      {selectedBrowse && (
-        <>
-          <div
-            className="fixed inset-0 bg-black/30 z-20 sm:hidden"
-            onClick={() => setSelectedBrowse(null)}
-          />
-          <BrowseDetailPanel
-            player={selectedBrowse}
-            onClose={() => setSelectedBrowse(null)}
-          />
-        </>
-      )}
-
-      {selectedSearch && (
-        <>
-          <div
-            className="fixed inset-0 bg-black/30 z-20 sm:hidden"
-            onClick={() => setSelectedSearch(null)}
-          />
-          <SearchDetailPanel
-            player={selectedSearch}
-            onClose={() => setSelectedSearch(null)}
-          />
-        </>
+      {/* Player card */}
+      {selected && (
+        <PlayerCardModal
+          playerId={selected.playerId}
+          seed={selected.seed}
+          onClose={() => setSelected(null)}
+        />
       )}
     </div>
   )

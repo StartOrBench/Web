@@ -6,7 +6,9 @@
       "Bash(npm run *)",
       "Read(//Users/Arnaud/UoUCoding/capstone/springapi/**)",
       "Bash(javap -p -c target/classes/com/example/StartOrBenchAPI/config/SecurityConfig.class)",
-      "Bash(javap -p -c target/classes/com/example/StartOrBenchAPI/security/JwtAuthenticationFilter.class)"
+      "Bash(javap -p -c target/classes/com/example/StartOrBenchAPI/security/JwtAuthenticationFilter.class)",
+      "Bash(git stash *)",
+      "Bash(npx eslint *)"
     ]
   }
 }
