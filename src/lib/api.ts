@@ -240,6 +240,24 @@ export interface NflWeeklyLeader {
   prevWeekPoints: number
 }
 
+// ─── Weekly points trend ──────────────────────────────────────────────────────
+
+/**
+ * One regular-season week of a player's fantasy scoring — the unit of a trend
+ * series. Mirrors the Java `NflPlayerPointsTrendDto`.
+ *
+ * Both point columns are nullable: a week can have a row (so the player was on
+ * the roster) with no scoring line behind it. `week` is always present, which is
+ * what lets a gap be drawn as a gap rather than silently closed up.
+ */
+export interface NflWeeklyPoints {
+  season: number
+  week: number
+  opponentTeam: string | null
+  fantasyPoints: number | null
+  fantasyPointsPpr: number | null
+}
+
 // ─── Season Stats ─────────────────────────────────────────────────────────────
 
 /**
@@ -585,6 +603,27 @@ export async function getPlayerSeasonStats(
   }
 }
 
+/**
+ * GET /stats/weekly/trend/{playerId} — every regular-season week of a player's
+ * fantasy scoring, oldest week first.
+ *
+ * The season is whichever is latest in the weekly table, chosen server-side, so
+ * the series matches the avg/total that `/players/{id}` reports. A player with no
+ * weekly rows comes back as a 204, which is an ordinary answer (a rookie, or a
+ * defense, which has no player row at all) rather than a failure.
+ */
+export async function getPlayerPointsTrend(playerId: string): Promise<Array<NflWeeklyPoints>> {
+  try {
+    const res = await fetch(`${BASE_URL}/stats/weekly/trend/${playerId}`)
+    if (res.status === 204 || res.status === 404) return []
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getPlayerPointsTrend error:', err)
+    return []
+  }
+}
+
 // ─── Fantasy League endpoints ─────────────────────────────────────────────────
 
 /** GET /fantasy/leagues/{leagueId} */
@@ -760,6 +799,30 @@ export function getActivePlayerDirectory(): Promise<Map<string, NflPlayer>> {
     return new Map(players.map((p) => [p.playerId, p]))
   })
   return playerDirectory
+}
+
+const pointsTrends = new Map<string, Promise<Array<NflWeeklyPoints>>>()
+
+/**
+ * `/stats/weekly/trend/{id}` memoised per player. A roster row's sparkline and the
+ * chart on the card the row opens are the same series, so they share one request —
+ * and a season's worth of weeks doesn't change while the page is open.
+ *
+ * An empty series is evicted rather than cached, on the same reasoning as the
+ * directory above: the helper collapses a failed request to `[]`, so caching it
+ * would leave the trend blank for the rest of the session. The cost is that a
+ * player who genuinely has no weekly rows re-requests (one 204) per mount.
+ */
+export function getPlayerTrend(playerId: string): Promise<Array<NflWeeklyPoints>> {
+  let pending = pointsTrends.get(playerId)
+  if (!pending) {
+    pending = getPlayerPointsTrend(playerId).then((weeks) => {
+      if (weeks.length === 0) pointsTrends.delete(playerId)
+      return weeks
+    })
+    pointsTrends.set(playerId, pending)
+  }
+  return pending
 }
 
 const teams = new Map<string, Promise<NflTeam | null>>()

@@ -4,6 +4,7 @@ import { AlertCircle, Loader2, X } from 'lucide-react'
 import type { PlayerCardSeed } from '@/hooks/usePlayerCard'
 import PlayerCard from '@/components/PlayerCard'
 import { usePlayerCard } from '@/hooks/usePlayerCard'
+import { usePlayerTrend } from '@/hooks/usePlayerTrend'
 
 interface Props {
   /** `nfl_players.player_id` of the player to show. */
@@ -20,6 +21,9 @@ interface Props {
  */
 export default function PlayerCardModal({ playerId, seed, onClose }: Props) {
   const { card, loading, notFound } = usePlayerCard(playerId, seed)
+  // A separate request from the card's, so the card paints as soon as its own
+  // data lands and the chart fills in underneath rather than holding it back.
+  const { trend } = usePlayerTrend(playerId)
 
   // Escape closes, and the page behind must not scroll while the overlay is up.
   useEffect(() => {
@@ -57,7 +61,7 @@ export default function PlayerCardModal({ playerId, seed, onClose }: Props) {
         </button>
 
         {card ? (
-          <PlayerCard player={card} />
+          <PlayerCard player={card} trend={trend} />
         ) : (
           <div
             className="flex h-[520px] w-[380px] max-w-full flex-col items-center justify-center gap-3 px-8 text-center"

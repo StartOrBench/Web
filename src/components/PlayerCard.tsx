@@ -2,18 +2,22 @@ import { useState } from 'react'
 import { User } from 'lucide-react'
 
 import type { PlayerCardData } from '@/hooks/usePlayerCard'
+import type { PlayerTrend } from '@/hooks/usePlayerTrend'
+import WeeklyPointsChart from '@/components/ui/WeeklyPointsChart'
+import {
+  CARD_BG,
+  DIVIDER,
+  META_MUTED,
+  STAT_LABEL,
+  TEAM_LABEL,
+} from '@/components/ui/cardTheme'
 import { cn } from '@/lib/utils'
 
 // The "Broadcast" player card from design_handoff_player_card (option 1b).
-// Fidelity is high, so the design's literal tokens are kept as literals rather
-// than mapped onto the app's zinc theme — this card is deliberately its own
-// visual object, themed off the player's team instead of the app palette.
-
-const CARD_BG = '#14110F'
-const DIVIDER = '#332D28'
-const TEAM_LABEL = '#F4F1EC'
-const META_MUTED = '#8D857C'
-const STAT_LABEL = '#A89E93'
+// Fidelity is high, so the design's literal tokens are kept as literals (in
+// `cardTheme`) rather than mapped onto the app's zinc theme — this card is
+// deliberately its own visual object, themed off the player's team instead of
+// the app palette.
 
 // ─── Contrast ─────────────────────────────────────────────────────────────────
 
@@ -91,10 +95,16 @@ function Hero({
 
 interface Props {
   player: PlayerCardData
+  /**
+   * Week-by-week scoring, shown under the season line. Optional because the card
+   * is also rendered where there's nothing to fetch it for (a team defense) and
+   * because it arrives on its own request — the card paints without waiting.
+   */
+  trend?: PlayerTrend | null
   className?: string
 }
 
-export default function PlayerCard({ player, className }: Props) {
+export default function PlayerCard({ player, trend, className }: Props) {
   const {
     firstName,
     lastName,
@@ -230,6 +240,16 @@ export default function PlayerCard({ player, className }: Props) {
           </div>
         ))}
       </div>
+
+      {/* ─── Weekly trend ─── */}
+      {/* The stats grid is the season in six numbers; this is the shape behind
+          them, which is what decides a start-or-bench call. */}
+      {trend && trend.weeks.length > 0 && (
+        <>
+          <div className="mx-5 h-px shrink-0" style={{ backgroundColor: DIVIDER }} />
+          <WeeklyPointsChart trend={trend} accent={accent} className="px-5 pt-3 pb-[22px]" />
+        </>
+      )}
     </article>
   )
 }
