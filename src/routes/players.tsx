@@ -22,6 +22,7 @@ import {
 import { getTeamBadgeStyle, dummyMyTeam } from '@/data/dummy'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
+import LazyPlayerTrend from '@/components/ui/LazyPlayerTrend'
 import PlayerCardModal from '@/components/PlayerCardModal'
 
 export const Route = createFileRoute('/players')({
@@ -464,6 +465,11 @@ function PlayersPage() {
                           Pos
                         </SortBtn>
                       </th>
+                      {/* Not sortable: the series load as rows scroll into view,
+                          so a sort on trend would reorder against half-loaded data. */}
+                      <th className="px-4 py-3 text-left" title="Last six scored weeks, and the last three against the season average">
+                        Trend
+                      </th>
                       <th className="px-4 py-3 text-right">
                         <SortBtn col="avgFantasyPoints" activeKey={searchSortKey} dir={sortDir} onSort={handleSearchSort}>
                           Avg Pts
@@ -502,6 +508,9 @@ function PlayersPage() {
                           </td>
                           <td className="px-4 py-3">
                             <PositionBadge position={player.position} />
+                          </td>
+                          <td className="px-4 py-3">
+                            <LazyPlayerTrend playerId={player.id} surfaceClassName="stroke-gray-950" />
                           </td>
                           <td className="px-4 py-3 text-right font-semibold text-green-400">
                             {player.avgFantasyPoints != null ? player.avgFantasyPoints.toFixed(1) : '—'}

@@ -1,23 +1,23 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import {
   CheckCircle2,
   AlertCircle,
   XCircle,
-  TrendingUp,
-  TrendingDown,
-  Minus,
   GripVertical,
   RotateCcw,
   Loader2,
   Users,
 } from 'lucide-react'
 
+import type { PlayerTrend } from '@/hooks/usePlayerTrend'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
+import PlayerTrendMini from '@/components/ui/PlayerTrendMini'
 import PlayerCardModal from '@/components/PlayerCardModal'
 import { getTeamBadgeStyle, type MyTeamPlayer } from '@/data/dummy'
 import { useMyRoster } from '@/hooks/useMyRoster'
+import { RECENT_WEEKS, usePlayerTrends } from '@/hooks/usePlayerTrend'
 import { useAuth } from '@/context/AuthContext'
 
 export const Route = createFileRoute('/my-team')({
@@ -58,22 +58,13 @@ const statusConfig = {
   bye: { icon: XCircle, color: 'text-gray-500', label: 'Bye Week' },
 }
 
-// ─── Trend indicator ─────────────────────────────────────────────────────────
-
-function TrendIndicator({ current, last }: { current: number; last: number }) {
-  const diff = current - last
-  if (Math.abs(diff) < 1) return <Minus size={12} className="text-gray-500" />
-  return diff > 0 ? (
-    <TrendingUp size={12} className="text-green-400" />
-  ) : (
-    <TrendingDown size={12} className="text-red-400" />
-  )
-}
-
 // ─── Player Card ──────────────────────────────────────────────────────────────
 
 interface PlayerCardProps {
   player: MyTeamPlayer
+  /** Weekly scoring for the sparkline; null for a defense or a player with none. */
+  trend: PlayerTrend | null
+  trendLoading: boolean
   isDragging: boolean
   isDragOver: boolean
   onDragStart: (e: React.DragEvent, playerId: string) => void
@@ -83,6 +74,8 @@ interface PlayerCardProps {
 
 function PlayerCard({
   player,
+  trend,
+  trendLoading,
   isDragging,
   isDragOver,
   onDragStart,
@@ -113,13 +106,13 @@ function PlayerCard({
               </span>
         </div>
       </div>
+      <PlayerTrendMini trend={trend} loading={trendLoading} />
       <div className="flex flex-col items-end gap-1 flex-shrink-0">
         <div className="flex items-center gap-1">
           <StatusIcon size={12} className={color} />
           <span className={`text-xs ${color} hidden sm:block`}>{label}</span>
         </div>
         <div className="flex items-center gap-1">
-          <TrendIndicator current={player.projectedPoints} last={player.lastWeekPoints} />
           <span className="text-sm font-bold text-white">{player.projectedPoints.toFixed(1)}</span>
           <span className="text-xs text-gray-500">proj</span>
         </div>
@@ -134,6 +127,8 @@ interface RosterSlotProps {
   slotLabel: string
   slotKey: string
   player: MyTeamPlayer | undefined
+  trends: Map<string, PlayerTrend>
+  trendsLoading: boolean
   draggingId: string | null
   dragOverSlot: string | null
   onDragStart: (e: React.DragEvent, playerId: string) => void
@@ -148,6 +143,8 @@ function RosterSlot({
   slotLabel,
   slotKey,
   player,
+  trends,
+  trendsLoading,
   draggingId,
   dragOverSlot,
   onDragStart,
@@ -183,6 +180,8 @@ function RosterSlot({
         {player ? (
           <PlayerCard
             player={player}
+            trend={trends.get(player.id) ?? null}
+            trendLoading={trendsLoading}
             isDragging={isDraggingThis}
             isDragOver={isOver && !isDraggingThis}
             onDragStart={onDragStart}
@@ -249,6 +248,15 @@ function MyTeamPage() {
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null)
   const [selectedPlayer, setSelectedPlayer] = useState<MyTeamPlayer | null>(null)
   const dragPayload = useRef<string | null>(null)
+
+  // One request per rostered player, shared with the card each row opens. A team
+  // defense is skipped: it has no row in `nfl_players`, so there is no weekly
+  // series to ask for.
+  const trendIds = useMemo(
+    () => roster.filter((p) => p.position !== 'DEF').map((p) => p.id),
+    [roster],
+  )
+  const { trends, loading: trendsLoading } = usePlayerTrends(trendIds)
 
   // The hook hands back an unslotted roster; slotting it is this page's job.
   // Copied into local state because drag-and-drop mutates the lineup, and a
@@ -429,6 +437,8 @@ function MyTeamPage() {
                       slotLabel={slot}
                       slotKey={slot}
                       player={p}
+                      trends={trends}
+                      trendsLoading={trendsLoading}
                       draggingId={draggingId}
                       dragOverSlot={dragOverSlot}
                       onDragStart={handleDragStart}
@@ -456,6 +466,8 @@ function MyTeamPage() {
                       slotLabel="BN"
                       slotKey={key}
                       player={p}
+                      trends={trends}
+                      trendsLoading={trendsLoading}
                       draggingId={draggingId}
                       dragOverSlot={dragOverSlot}
                       onDragStart={handleDragStart}
@@ -484,6 +496,8 @@ function MyTeamPage() {
                       slotLabel="IR"
                       slotKey={slot}
                       player={p}
+                      trends={trends}
+                      trendsLoading={trendsLoading}
                       draggingId={draggingId}
                       dragOverSlot={dragOverSlot}
                       onDragStart={handleDragStart}
@@ -509,6 +523,20 @@ function MyTeamPage() {
                   </div>
                 ))}
               </div>
+
+              {/* What the sparkline on each row is actually saying — a shape and a
+                  signed number mean nothing without the comparison behind them. */}
+              <p className="text-xs text-gray-500 font-semibold uppercase tracking-wide mt-4 mb-2">
+                Trend
+              </p>
+              <p className="text-xs text-gray-400 leading-relaxed">
+                The line is each player's last six scored weeks, with their season average as the
+                faint rule through it. The number is their last {RECENT_WEEKS} weeks against that
+                average — above it means they're outscoring their own pace. Until a player has two
+                games in the current season there is no trend to draw, so the line falls back to
+                their last season with form in it and the year is shown beside it. Click a player
+                for the week-by-week breakdown.
+              </p>
             </div>
           </div>
 
