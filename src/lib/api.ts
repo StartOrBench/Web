@@ -240,6 +240,98 @@ export interface NflWeeklyLeader {
   prevWeekPoints: number
 }
 
+// ─── Weekly points trend ──────────────────────────────────────────────────────
+
+/**
+ * One regular-season week of a player's fantasy scoring — the unit of a trend
+ * series. Mirrors the Java `NflPlayerPointsTrendDto`.
+ *
+ * Both point columns are nullable: a week can have a row (so the player was on
+ * the roster) with no scoring line behind it. `week` is always present, which is
+ * what lets a gap be drawn as a gap rather than silently closed up.
+ */
+export interface NflWeeklyPoints {
+  season: number
+  week: number
+  opponentTeam: string | null
+  fantasyPoints: number | null
+  fantasyPointsPpr: number | null
+}
+
+// ─── Season Stats ─────────────────────────────────────────────────────────────
+
+/**
+ * A player's full season line. Mirrors the Java `NflPlayerSeasonStatsDto` — the
+ * `BigDecimal` columns there arrive as JSON numbers, and any of them can be
+ * `null` because the underlying table leaves the derived rate/share columns
+ * empty for players who never touched the ball.
+ *
+ * There is exactly one row per player per season, so this resolves to a single
+ * object rather than a list.
+ */
+export interface NflPlayerSeasonStats {
+  playerId: string
+  team: string
+  season: number
+  games: number
+
+  // Passing
+  completions: number
+  attempts: number
+  passingYards: number
+  passingTds: number
+  passingInterceptions: number
+  sacksSuffered: number
+  sackYardsLost: number
+  sackFumbles: number
+  sackFumblesLost: number
+  passingAirYards: number
+  passingYardsAfterCatch: number
+  passingFirstDowns: number
+  passingEpa: number | null
+  passing2ptConversions: number
+  pacr: number | null
+  dakota: number | null
+
+  // Rushing
+  carries: number
+  rushingYards: number
+  rushingTds: number
+  rushingFumbles: number
+  rushingFumblesLost: number
+  rushingFirstDowns: number
+  rushingEpa: number | null
+  rushing2ptConversions: number
+
+  // Receiving
+  receptions: number
+  targets: number
+  receivingYards: number
+  receivingTds: number
+  receivingFumbles: number
+  receivingFumblesLost: number
+  receivingAirYards: number
+  receivingYardsAfterCatch: number
+  receivingFirstDowns: number
+  receivingEpa: number | null
+  receiving2ptConversions: number
+  racr: number | null
+  wopr: number | null
+
+  // Fantasy & shares
+  specialTeamsTds: number
+  fantasyPoints: number | null
+  fantasyPointsPpr: number | null
+  targetShare: number | null
+  airYardsShare: number | null
+  yacShare: number | null
+  receivingYardsShare: number | null
+  receivingTdsShare: number | null
+  receivingFirstDownShare: number | null
+  dom: number | null
+  fantasyPprShare: number | null
+}
+
 // ─── Fantasy Leagues ──────────────────────────────────────────────────────────
 
 export interface FantasyLeague {
@@ -488,6 +580,50 @@ export async function getWeeklyTopFive(week: number): Promise<NflWeeklyLeader[]>
   }
 }
 
+/**
+ * GET /stats/{season}/playerStats/{playerId} — one player's full season line.
+ *
+ * Returns `null` on a 404, which is the ordinary case rather than an error: a
+ * season that hasn't been played yet (or a player who didn't appear in it) has
+ * no row, so callers should fall back to an earlier season instead of treating
+ * this as a failure.
+ */
+export async function getPlayerSeasonStats(
+  playerId: string,
+  season: number,
+): Promise<NflPlayerSeasonStats | null> {
+  try {
+    const res = await fetch(`${BASE_URL}/stats/${season}/playerStats/${playerId}`)
+    if (res.status === 404) return null
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getPlayerSeasonStats error:', err)
+    return null
+  }
+}
+
+/**
+ * GET /stats/weekly/trend/{playerId} — every regular-season week of a player's
+ * fantasy scoring, oldest week first.
+ *
+ * The season is whichever is latest in the weekly table, chosen server-side, so
+ * the series matches the avg/total that `/players/{id}` reports. A player with no
+ * weekly rows comes back as a 204, which is an ordinary answer (a rookie, or a
+ * defense, which has no player row at all) rather than a failure.
+ */
+export async function getPlayerPointsTrend(playerId: string): Promise<Array<NflWeeklyPoints>> {
+  try {
+    const res = await fetch(`${BASE_URL}/stats/weekly/trend/${playerId}`)
+    if (res.status === 204 || res.status === 404) return []
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getPlayerPointsTrend error:', err)
+    return []
+  }
+}
+
 // ─── Fantasy League endpoints ─────────────────────────────────────────────────
 
 /** GET /fantasy/leagues/{leagueId} */
@@ -665,21 +801,54 @@ export function getActivePlayerDirectory(): Promise<Map<string, NflPlayer>> {
   return playerDirectory
 }
 
-const teamNames = new Map<string, Promise<string>>()
+const pointsTrends = new Map<string, Promise<Array<NflWeeklyPoints>>>()
+
+/**
+ * `/stats/weekly/trend/{id}` memoised per player. A roster row's sparkline and the
+ * chart on the card the row opens are the same series, so they share one request —
+ * and a season's worth of weeks doesn't change while the page is open.
+ *
+ * An empty series is evicted rather than cached, on the same reasoning as the
+ * directory above: the helper collapses a failed request to `[]`, so caching it
+ * would leave the trend blank for the rest of the session. The cost is that a
+ * player who genuinely has no weekly rows re-requests (one 204) per mount.
+ */
+export function getPlayerTrend(playerId: string): Promise<Array<NflWeeklyPoints>> {
+  let pending = pointsTrends.get(playerId)
+  if (!pending) {
+    pending = getPlayerPointsTrend(playerId).then((weeks) => {
+      if (weeks.length === 0) pointsTrends.delete(playerId)
+      return weeks
+    })
+    pointsTrends.set(playerId, pending)
+  }
+  return pending
+}
+
+const teams = new Map<string, Promise<NflTeam | null>>()
+
+/**
+ * `/teams/{key}` memoised per key, so the several things that need a team's
+ * name, city, or colors on one screen share a single round trip. A failed
+ * lookup is evicted rather than cached, letting the next caller retry.
+ */
+export function getTeam(teamKey: string): Promise<NflTeam | null> {
+  const key = teamKey.toUpperCase()
+  let pending = teams.get(key)
+  if (!pending) {
+    pending = getTeamByKey(key).then((team) => {
+      if (!team) teams.delete(key)
+      return team
+    })
+    teams.set(key, pending)
+  }
+  return pending
+}
 
 /**
  * Full display name for a team key ("KC" → "Kansas City Chiefs"), cached per
  * key. Falls back to the key itself, which is still better than an empty badge.
  */
 export function getTeamName(teamKey: string): Promise<string> {
-  const key = teamKey.toUpperCase()
-  let pending = teamNames.get(key)
-  if (!pending) {
-    pending = getTeamByKey(key).then((team) => {
-      if (!team) teamNames.delete(key)
-      return team?.fullName ?? key
-    })
-    teamNames.set(key, pending)
-  }
-  return pending
+  return getTeam(teamKey).then((team) => team?.fullName ?? teamKey.toUpperCase())
 }

@@ -30,6 +30,17 @@ function laborDay(year: number): Date {
 }
 
 /**
+ * The season a date belongs to, as the year it kicked off in.
+ *
+ * January and February belong to the season that started the previous autumn,
+ * so those months step back a year — otherwise the playoffs would read as part
+ * of the season that hasn't started yet.
+ */
+export function computeNflSeason(now: Date): number {
+  return now.getMonth() <= 1 ? now.getFullYear() - 1 : now.getFullYear()
+}
+
+/**
  * Week number derived from the calendar alone — the fallback for when Sleeper
  * is unreachable.
  *
@@ -38,10 +49,7 @@ function laborDay(year: number): Date {
  * Anything before the season clamps to week 1, anything after to week 18.
  */
 export function computeNflWeek(now: Date): number {
-  // January and February belong to the season that started the previous autumn,
-  // so the anchor year has to step back or the whole offseason reads as week 1.
-  const seasonYear = now.getMonth() <= 1 ? now.getFullYear() - 1 : now.getFullYear()
-  const anchor = new Date(laborDay(seasonYear).getTime() + DAY_MS)
+  const anchor = new Date(laborDay(computeNflSeason(now)).getTime() + DAY_MS)
   return clampWeek(Math.floor((now.getTime() - anchor.getTime()) / WEEK_MS) + 1)
 }
 
