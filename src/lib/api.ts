@@ -779,6 +779,95 @@ export async function getFantasyRosterByUser(userId: string): Promise<FantasyRos
   }
 }
 
+// ─── Third-party league import ────────────────────────────────────────────────
+// `POST /import` links the caller's Sleeper or ESPN account and imports its
+// leagues. Which fields matter depends on the provider: Sleeper takes a username
+// and pulls *every* league that account has for the season; ESPN has no
+// "list my leagues" call, so it takes one league id plus the two browser cookies
+// that authorize reading it. The season is fixed server-side (`thirdparty.season`),
+// which is why there is no season field here.
+
+export type ImportProvider = 'sleeper' | 'espn'
+
+/**
+ * Body for `POST /import` — mirrors the Java `ImportRequestDto` record. Account
+ * fields left blank fall back to whatever the user saved on a previous import
+ * (`users.sleeper_username`, `espn_swid`, `espn_s2`); `espnLeagueId` never does.
+ */
+export interface ImportRequest {
+  provider: ImportProvider
+  sleeperUsername?: string
+  espnLeagueId?: number
+  swid?: string
+  espnS2?: string
+}
+
+/** Response of `POST /import` — how many fetched leagues were written, and how many failed. */
+export interface ImportResult {
+  leaguesImported: number
+  leaguesSkipped: number
+}
+
+/**
+ * Outcome of an import attempt. Like `createLeague`, this carries the reason on
+ * failure: the user is the only one who can fix a typo'd username or an expired
+ * ESPN cookie, so the message has to reach them.
+ */
+export type ImportLeaguesResult =
+  | { ok: true; result: ImportResult }
+  | { ok: false; error: string }
+
+/**
+ * Pull the `{"error": "…"}` message the import controller returns. Those strings
+ * are written to be shown to the user (the controller deliberately keeps request
+ * cookies out of them), so they're preferred over anything we'd invent here.
+ */
+async function importErrorMessage(res: Response, fallback: string): Promise<string> {
+  try {
+    const body = (await res.json()) as { error?: unknown }
+    if (typeof body.error === 'string' && body.error.trim() !== '') return body.error
+  } catch {
+    // no JSON body — fall through to the generic message
+  }
+  return fallback
+}
+
+/**
+ * POST /import — link a provider account and import its leagues.
+ *
+ * The importing user comes from the JWT (`@AuthenticationPrincipal`), not the
+ * body, so this has to go through `apiFetch`. The backend fetches from the
+ * provider *before* saving anything, so a rejected username or cookie leaves the
+ * user's saved credentials untouched — a failed attempt is safe to just retry.
+ */
+export async function importLeagues(request: ImportRequest): Promise<ImportLeaguesResult> {
+  try {
+    const res = await apiFetch('/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    })
+
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, error: 'Your session has expired. Please log in again.' }
+    }
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: await importErrorMessage(
+          res,
+          `The import failed (server returned ${res.status}).`,
+        ),
+      }
+    }
+
+    return { ok: true, result: (await res.json()) as ImportResult }
+  } catch (err) {
+    console.error('importLeagues error:', err)
+    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+  }
+}
+
 // ─── Session caches ───────────────────────────────────────────────────────────
 // `/players/{id}` returns NflPlayerSummary, which carries the fantasy stats but
 // no team key and no headshot — those only exist on the fuller NflPlayer shape
