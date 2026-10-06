@@ -11,6 +11,7 @@ import {
   LogIn,
   LogOut,
   Plus,
+  Download,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
@@ -92,6 +93,14 @@ export default function Header() {
         <div className="ml-auto flex items-center gap-3">
           {user ? (
             <>
+              <Link
+                to="/import-league"
+                title="Import a league from Sleeper or ESPN"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-300 hover:text-white hover:bg-gray-700 rounded-lg transition-colors"
+              >
+                <Download size={15} />
+                <span className="hidden lg:block">Import</span>
+              </Link>
               <Link
                 to="/create-league"
                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-green-400 hover:text-white bg-green-600/20 hover:bg-green-600 border border-green-600/40 rounded-lg transition-colors"
@@ -187,6 +196,18 @@ export default function Header() {
           >
             <Plus size={20} />
             <span className="font-medium">New League</span>
+          </Link>
+          <Link
+            to="/import-league"
+            onClick={() => setIsOpen(false)}
+            className="flex items-center gap-3 p-3 rounded-lg text-gray-300 hover:text-white hover:bg-gray-700 transition-colors"
+            activeProps={{
+              className:
+                'flex items-center gap-3 p-3 rounded-lg text-white bg-gray-700 transition-colors',
+            }}
+          >
+            <Download size={20} />
+            <span className="font-medium">Import League</span>
           </Link>
         </nav>
 

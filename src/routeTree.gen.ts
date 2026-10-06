@@ -15,6 +15,7 @@ import { Route as PlayersRouteImport } from './routes/players'
 import { Route as NewsRouteImport } from './routes/news'
 import { Route as MyTeamRouteImport } from './routes/my-team'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ImportLeagueRouteImport } from './routes/import-league'
 import { Route as CreateLeagueRouteImport } from './routes/create-league'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DemoTableRouteImport } from './routes/demo/table'
@@ -51,6 +52,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ImportLeagueRoute = ImportLeagueRouteImport.update({
+  id: '/import-league',
+  path: '/import-league',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CreateLeagueRoute = CreateLeagueRouteImport.update({
   id: '/create-league',
   path: '/create-league',
@@ -80,6 +86,7 @@ const LeaguesLeagueIdSettingsRoute = LeaguesLeagueIdSettingsRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/create-league': typeof CreateLeagueRoute
+  '/import-league': typeof ImportLeagueRoute
   '/login': typeof LoginRoute
   '/my-team': typeof MyTeamRoute
   '/news': typeof NewsRoute
@@ -93,6 +100,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/create-league': typeof CreateLeagueRoute
+  '/import-league': typeof ImportLeagueRoute
   '/login': typeof LoginRoute
   '/my-team': typeof MyTeamRoute
   '/news': typeof NewsRoute
@@ -107,6 +115,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/create-league': typeof CreateLeagueRoute
+  '/import-league': typeof ImportLeagueRoute
   '/login': typeof LoginRoute
   '/my-team': typeof MyTeamRoute
   '/news': typeof NewsRoute
@@ -122,6 +131,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/create-league'
+    | '/import-league'
     | '/login'
     | '/my-team'
     | '/news'
@@ -135,6 +145,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/create-league'
+    | '/import-league'
     | '/login'
     | '/my-team'
     | '/news'
@@ -148,6 +159,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/create-league'
+    | '/import-league'
     | '/login'
     | '/my-team'
     | '/news'
@@ -162,6 +174,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CreateLeagueRoute: typeof CreateLeagueRoute
+  ImportLeagueRoute: typeof ImportLeagueRoute
   LoginRoute: typeof LoginRoute
   MyTeamRoute: typeof MyTeamRoute
   NewsRoute: typeof NewsRoute
@@ -217,6 +230,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/import-league': {
+      id: '/import-league'
+      path: '/import-league'
+      fullPath: '/import-league'
+      preLoaderRoute: typeof ImportLeagueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/create-league': {
       id: '/create-league'
       path: '/create-league'
@@ -258,6 +278,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CreateLeagueRoute: CreateLeagueRoute,
+  ImportLeagueRoute: ImportLeagueRoute,
   LoginRoute: LoginRoute,
   MyTeamRoute: MyTeamRoute,
   NewsRoute: NewsRoute,

@@ -13,6 +13,7 @@ import {
   CalendarDays,
   Users,
   Plus,
+  Download,
   Loader2,
   AlertCircle,
 } from 'lucide-react'
@@ -276,6 +277,13 @@ export default function ProfilePage() {
             </h2>
             <div className="flex items-center gap-3">
               <span className="text-sm text-gray-600">2025 Season</span>
+              <Link
+                to="/import-league"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-300 hover:text-white bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg transition-colors"
+              >
+                <Download size={14} />
+                Import
+              </Link>
               <Link
                 to="/create-league"
                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-green-600 hover:bg-green-500 rounded-lg transition-colors"
