@@ -220,24 +220,39 @@ const STARTER_SLOT_ORDER: Array<{ slot: string; positions: string[] }> = [
   { slot: 'DEF',  positions: ['DEF'] },
 ]
 
+/**
+ * Picks an exact display slot (RB1 vs RB2, etc.) for each player, but — unlike
+ * a from-scratch lineup optimizer — who actually starts is decided by the
+ * server's `isStarter` flag, not by this function. The backend has no concept
+ * of "RB1" vs "RB2", only a boolean per roster row, so a label still has to be
+ * invented for display; it just can't be allowed to change who the user
+ * actually has starting; that's exactly the value `saveLineup` would read back
+ * off `roster` and write to the backend, so disagreeing with the server here
+ * would mean clicking Save silently changes the real lineup.
+ */
 function assignSlots(players: MyTeamPlayer[]): MyTeamPlayer[] {
   const usedSlots = new Set<string>()
   const starters: MyTeamPlayer[] = []
   const bench: MyTeamPlayer[] = []
 
-  for (const player of players) {
+  for (const player of players.filter((p) => p.isStarter)) {
     let assigned = false
     for (const { slot, positions } of STARTER_SLOT_ORDER) {
       if (!usedSlots.has(slot) && positions.includes(player.position)) {
         usedSlots.add(slot)
-        starters.push({ ...player, slot, isStarter: true })
+        starters.push({ ...player, slot })
         assigned = true
         break
       }
     }
-    if (!assigned) {
-      bench.push({ ...player, slot: 'BN', isStarter: false })
-    }
+    // A real starter who doesn't fit any open slot (stale data from a roster
+    // config change, say) is the one case this function does override — into
+    // a safe, visible bench spot rather than an exact slot it can't back up.
+    if (!assigned) bench.push({ ...player, slot: 'BN', isStarter: false })
+  }
+
+  for (const player of players.filter((p) => !p.isStarter)) {
+    bench.push({ ...player, slot: 'BN' })
   }
 
   return [...starters, ...bench]
