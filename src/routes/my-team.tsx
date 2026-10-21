@@ -18,6 +18,7 @@ import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 import PlayerTrendMini from '@/components/ui/PlayerTrendMini'
 import PlayerCardModal from '@/components/PlayerCardModal'
 import { getTeamBadgeStyle, type MyTeamPlayer } from '@/data/dummy'
+import { useImportedTeams } from '@/hooks/useImportedTeams'
 import { useMyRoster } from '@/hooks/useMyRoster'
 import { RECENT_WEEKS, usePlayerTrends } from '@/hooks/usePlayerTrend'
 import { useAuth } from '@/context/AuthContext'
@@ -339,6 +340,7 @@ function sameLineup(a: TeamLineup | undefined, b: TeamLineup | undefined): boole
 function MyTeamPage() {
   const { user } = useAuth()
   const { players, loading: rosterLoading, refetch } = useMyRoster()
+  const { importedTeamIds, loading: importedTeamsLoading } = useImportedTeams()
   const [roster, setRoster] = useState<MyTeamPlayer[]>([])
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null)
@@ -348,15 +350,20 @@ function MyTeamPage() {
   const dragPayload = useRef<string | null>(null)
 
   // `players` is the lineup as last loaded from (or saved to) the server; the
-  // save button only sends teams whose starter set differs from it, and is
-  // disabled entirely when nothing does.
+  // save button only sends teams whose starter set differs from it. Imported
+  // teams are excluded even when they've changed — their league's daily sync
+  // overwrites `fantasy_rosters` wholesale, so a save here would just be
+  // clobbered (and the backend 409s it anyway).
   const savedByTeam = useMemo(() => startersByTeam(players), [players])
   const currentByTeam = useMemo(() => startersByTeam(roster), [roster])
   const changedTeamIds = useMemo(() => {
     const teamIds = new Set([...savedByTeam.keys(), ...currentByTeam.keys()])
     return [...teamIds].filter((id) => !sameLineup(savedByTeam.get(id), currentByTeam.get(id)))
   }, [savedByTeam, currentByTeam])
-  const isDirty = changedTeamIds.length > 0
+  const lockedChangedTeamIds = changedTeamIds.filter((id) => importedTeamIds.has(id))
+  const savableChangedTeamIds = changedTeamIds.filter((id) => !importedTeamIds.has(id))
+  const isDirty = savableChangedTeamIds.length > 0
+  const canSave = isDirty && !importedTeamsLoading
 
   // One request per rostered player, shared with the card each row opens. A team
   // defense is skipped: it has no row in `nfl_players`, so there is no weekly
@@ -484,16 +491,17 @@ function MyTeamPage() {
     })
   }
 
-  // Commits the current lineup to the backend: one PUT per team whose starter
-  // set actually changed, batched into a single click rather than one call per
-  // drag or optimize. On success the baseline is refetched so the dirty check
-  // (and a later Reset) compares against what the server now has.
+  // Commits the current lineup to the backend: one PUT per changed, savable
+  // team, batched into a single click rather than one call per drag or
+  // optimize. Imported teams are skipped even if their starters changed — see
+  // `savableChangedTeamIds` above. On success the baseline is refetched so the
+  // dirty check (and a later Reset) compares against what the server now has.
   const saveLineup = async () => {
     setSaving(true)
     setSaveError(null)
 
     const results = await Promise.all(
-      changedTeamIds.map((teamId) =>
+      savableChangedTeamIds.map((teamId) =>
         saveFantasyLineup(teamId, currentByTeam.get(teamId) ?? { playerIds: [], defIds: [] }),
       ),
     )
@@ -547,6 +555,11 @@ function MyTeamPage() {
               {!rosterLoading && isDirty && !saving && (
                 <span className="ml-2 text-yellow-400">· Unsaved changes</span>
               )}
+              {!rosterLoading && !saving && lockedChangedTeamIds.length > 0 && (
+                <span className="ml-2 text-gray-500">
+                  · Imported league changes can't be saved here
+                </span>
+              )}
             </p>
           </div>
           <div className="flex items-center gap-3 flex-shrink-0">
@@ -572,7 +585,7 @@ function MyTeamPage() {
             </button>
             <button
               onClick={saveLineup}
-              disabled={!isDirty || saving}
+              disabled={!canSave || saving}
               className="flex items-center gap-2 px-3 py-2 bg-green-600 hover:bg-green-500 disabled:opacity-50 disabled:hover:bg-green-600 text-white text-sm font-semibold rounded-lg transition-colors"
             >
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
