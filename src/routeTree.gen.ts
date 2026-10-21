@@ -18,7 +18,6 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as ImportLeagueRouteImport } from './routes/import-league'
 import { Route as CreateLeagueRouteImport } from './routes/create-league'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as DemoTableRouteImport } from './routes/demo/table'
 import { Route as LeaguesLeagueIdIndexRouteImport } from './routes/leagues.$leagueId.index'
 import { Route as LeaguesLeagueIdSettingsRouteImport } from './routes/leagues.$leagueId.settings'
 
@@ -67,11 +66,6 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DemoTableRoute = DemoTableRouteImport.update({
-  id: '/demo/table',
-  path: '/demo/table',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const LeaguesLeagueIdIndexRoute = LeaguesLeagueIdIndexRouteImport.update({
   id: '/leagues/$leagueId/',
   path: '/leagues/$leagueId/',
@@ -93,7 +87,6 @@ export interface FileRoutesByFullPath {
   '/players': typeof PlayersRoute
   '/profile': typeof ProfileRoute
   '/welcome': typeof WelcomeRoute
-  '/demo/table': typeof DemoTableRoute
   '/leagues/$leagueId/settings': typeof LeaguesLeagueIdSettingsRoute
   '/leagues/$leagueId/': typeof LeaguesLeagueIdIndexRoute
 }
@@ -107,7 +100,6 @@ export interface FileRoutesByTo {
   '/players': typeof PlayersRoute
   '/profile': typeof ProfileRoute
   '/welcome': typeof WelcomeRoute
-  '/demo/table': typeof DemoTableRoute
   '/leagues/$leagueId/settings': typeof LeaguesLeagueIdSettingsRoute
   '/leagues/$leagueId': typeof LeaguesLeagueIdIndexRoute
 }
@@ -122,7 +114,6 @@ export interface FileRoutesById {
   '/players': typeof PlayersRoute
   '/profile': typeof ProfileRoute
   '/welcome': typeof WelcomeRoute
-  '/demo/table': typeof DemoTableRoute
   '/leagues/$leagueId/settings': typeof LeaguesLeagueIdSettingsRoute
   '/leagues/$leagueId/': typeof LeaguesLeagueIdIndexRoute
 }
@@ -138,7 +129,6 @@ export interface FileRouteTypes {
     | '/players'
     | '/profile'
     | '/welcome'
-    | '/demo/table'
     | '/leagues/$leagueId/settings'
     | '/leagues/$leagueId/'
   fileRoutesByTo: FileRoutesByTo
@@ -152,7 +142,6 @@ export interface FileRouteTypes {
     | '/players'
     | '/profile'
     | '/welcome'
-    | '/demo/table'
     | '/leagues/$leagueId/settings'
     | '/leagues/$leagueId'
   id:
@@ -166,7 +155,6 @@ export interface FileRouteTypes {
     | '/players'
     | '/profile'
     | '/welcome'
-    | '/demo/table'
     | '/leagues/$leagueId/settings'
     | '/leagues/$leagueId/'
   fileRoutesById: FileRoutesById
@@ -181,7 +169,6 @@ export interface RootRouteChildren {
   PlayersRoute: typeof PlayersRoute
   ProfileRoute: typeof ProfileRoute
   WelcomeRoute: typeof WelcomeRoute
-  DemoTableRoute: typeof DemoTableRoute
   LeaguesLeagueIdSettingsRoute: typeof LeaguesLeagueIdSettingsRoute
   LeaguesLeagueIdIndexRoute: typeof LeaguesLeagueIdIndexRoute
 }
@@ -251,13 +238,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/demo/table': {
-      id: '/demo/table'
-      path: '/demo/table'
-      fullPath: '/demo/table'
-      preLoaderRoute: typeof DemoTableRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/leagues/$leagueId/': {
       id: '/leagues/$leagueId/'
       path: '/leagues/$leagueId'
@@ -285,7 +265,6 @@ const rootRouteChildren: RootRouteChildren = {
   PlayersRoute: PlayersRoute,
   ProfileRoute: ProfileRoute,
   WelcomeRoute: WelcomeRoute,
-  DemoTableRoute: DemoTableRoute,
   LeaguesLeagueIdSettingsRoute: LeaguesLeagueIdSettingsRoute,
   LeaguesLeagueIdIndexRoute: LeaguesLeagueIdIndexRoute,
 }

@@ -1,6 +1,6 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { LogIn, AlertCircle, ArrowLeft } from 'lucide-react'
+import { AlertCircle, ArrowLeft, LogIn } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { needsProfileSetup } from '@/lib/auth'
 import GoogleSignInButton from '@/components/GoogleSignInButton'

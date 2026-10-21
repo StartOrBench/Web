@@ -10,7 +10,7 @@ export interface LineupDraftEntry {
 }
 
 /** Keyed by player/def id — exactly the `slot`/`isStarter` fields `MyTeamPlayer` carries. */
-export type LineupDraft = Record<string, LineupDraftEntry>
+export type LineupDraft = Record<string, LineupDraftEntry | undefined>
 
 function draftKey(userId: string): string {
   return `sob.lineupDraft.${userId}`

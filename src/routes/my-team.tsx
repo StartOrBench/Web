@@ -1,23 +1,25 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
-import { useState, useRef, useEffect, useMemo } from 'react'
+import { Link, createFileRoute } from '@tanstack/react-router'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  CheckCircle2,
   AlertCircle,
-  XCircle,
+  CheckCircle2,
   GripVertical,
-  RotateCcw,
   Loader2,
-  Users,
-  Sparkles,
+  RotateCcw,
   Save,
+  Sparkles,
+  Users,
+  XCircle,
 } from 'lucide-react'
 
 import type { PlayerTrend } from '@/hooks/usePlayerTrend'
+import type { MyTeamPlayer } from '@/data/dummy'
+import type { LineupDraft } from '@/lib/lineupDraft'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 import PlayerTrendMini from '@/components/ui/PlayerTrendMini'
 import PlayerCardModal from '@/components/PlayerCardModal'
-import { getTeamBadgeStyle, type MyTeamPlayer } from '@/data/dummy'
+import { getTeamBadgeStyle } from '@/data/dummy'
 import { useImportedTeams } from '@/hooks/useImportedTeams'
 import { useMyRoster } from '@/hooks/useMyRoster'
 import { RECENT_WEEKS, usePlayerTrends } from '@/hooks/usePlayerTrend'
@@ -25,7 +27,6 @@ import { useAuth } from '@/context/AuthContext'
 import { saveFantasyLineup } from '@/lib/api'
 import {
   clearLineupDraft,
-  type LineupDraft,
   readLineupDraft,
   writeLineupDraft,
 } from '@/lib/lineupDraft'
@@ -40,7 +41,7 @@ const STARTER_SLOTS = ['QB', 'RB1', 'RB2', 'WR1', 'WR2', 'TE', 'FLEX', 'K', 'DEF
 const BENCH_SLOTS = ['BN', 'BN', 'BN', 'BN']
 const IR_SLOTS = ['IR']
 
-const slotToPositions: Record<string, string[]> = {
+const slotToPositions: Record<string, Array<string>> = {
   QB: ['QB'],
   RB1: ['RB'],
   RB2: ['RB'],
@@ -215,7 +216,7 @@ function RosterSlot({
 // ─── My Team Page ─────────────────────────────────────────────────────────────
 
 // Slot-assignment heuristic: pick the best matching starter slot for a player
-const STARTER_SLOT_ORDER: Array<{ slot: string; positions: string[] }> = [
+const STARTER_SLOT_ORDER: Array<{ slot: string; positions: Array<string> }> = [
   { slot: 'QB',   positions: ['QB'] },
   { slot: 'RB1',  positions: ['RB'] },
   { slot: 'RB2',  positions: ['RB'] },
@@ -237,10 +238,10 @@ const STARTER_SLOT_ORDER: Array<{ slot: string; positions: string[] }> = [
  * off `roster` and write to the backend, so disagreeing with the server here
  * would mean clicking Save silently changes the real lineup.
  */
-function assignSlots(players: MyTeamPlayer[]): MyTeamPlayer[] {
+function assignSlots(players: Array<MyTeamPlayer>): Array<MyTeamPlayer> {
   const usedSlots = new Set<string>()
-  const starters: MyTeamPlayer[] = []
-  const bench: MyTeamPlayer[] = []
+  const starters: Array<MyTeamPlayer> = []
+  const bench: Array<MyTeamPlayer> = []
 
   for (const player of players.filter((p) => p.isStarter)) {
     let assigned = false
@@ -369,7 +370,7 @@ function MyTeamPage() {
   const { user } = useAuth()
   const { players, loading: rosterLoading, refetch } = useMyRoster()
   const { importedTeamIds, loading: importedTeamsLoading } = useImportedTeams()
-  const [roster, setRoster] = useState<MyTeamPlayer[]>([])
+  const [roster, setRoster] = useState<Array<MyTeamPlayer>>([])
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null)
   const [selectedPlayer, setSelectedPlayer] = useState<MyTeamPlayer | null>(null)

@@ -115,6 +115,10 @@ export function useMyRoster(): MyRoster {
         ),
         getActivePlayerDirectory(),
       ])
+      // TS doesn't re-widen `cancelled` across repeated `await`s in the same
+      // function, so it wrongly sees this as dead — but the cleanup below can
+      // still flip it between awaits.
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
       if (cancelled) return
 
       const mapped = entries
@@ -128,6 +132,7 @@ export function useMyRoster(): MyRoster {
           keys.map(async (key) => [key, await getTeamName(key)] as const),
         ),
       )
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- see comment above
       if (cancelled) return
 
       setPlayers(

@@ -73,7 +73,7 @@ export interface TopPerformer {
 
 // ─── News Articles ──────────────────────────────────────────────────────────
 
-export const dummyNews: NewsArticle[] = [
+export const dummyNews: Array<NewsArticle> = [
   {
     id: '1',
     title: 'Patrick Mahomes clears concussion protocol, expected to start Sunday',
@@ -168,7 +168,7 @@ export const dummyNews: NewsArticle[] = [
 
 // ─── League Standings ────────────────────────────────────────────────────────
 
-export const dummyStandings: FantasyStanding[] = [
+export const dummyStandings: Array<FantasyStanding> = [
   { rank: 1, teamName: 'Gridiron Gurus', owner: 'Alex Z.', wins: 11, losses: 2, ties: 0, pointsFor: 1842.4, pointsAgainst: 1534.2, streak: '3W' },
   { rank: 2, teamName: 'Touchdown Titans', owner: 'You', wins: 10, losses: 3, ties: 0, pointsFor: 1798.6, pointsAgainst: 1612.8, streak: '1W' },
   { rank: 3, teamName: 'Red Zone Rangers', owner: 'Mike T.', wins: 9, losses: 4, ties: 0, pointsFor: 1721.0, pointsAgainst: 1689.5, streak: '2W' },
@@ -183,7 +183,7 @@ export const dummyStandings: FantasyStanding[] = [
 
 // ─── Weekly Matchups ─────────────────────────────────────────────────────────
 
-export const dummyMatchups: WeeklyMatchup[] = [
+export const dummyMatchups: Array<WeeklyMatchup> = [
   { id: 'm1', week: 15, homeTeam: 'Touchdown Titans', homeOwner: 'You', homeScore: 142.8, awayTeam: 'Red Zone Rangers', awayOwner: 'Mike T.', awayScore: 131.4, isCompleted: false },
   { id: 'm2', week: 15, homeTeam: 'Gridiron Gurus', homeOwner: 'Alex Z.', homeScore: 168.2, awayTeam: 'Blitz Kings', awayOwner: 'Sarah P.', awayScore: 120.7, isCompleted: false },
   { id: 'm3', week: 15, homeTeam: 'Fantasy Phenoms', homeOwner: 'Chris R.', homeScore: 98.4, awayTeam: 'The Bomb Squad', awayOwner: 'David L.', awayScore: 115.9, isCompleted: false },
@@ -193,7 +193,7 @@ export const dummyMatchups: WeeklyMatchup[] = [
 
 // ─── My Team Roster ──────────────────────────────────────────────────────────
 
-export const dummyMyTeam: MyTeamPlayer[] = [
+export const dummyMyTeam: Array<MyTeamPlayer> = [
   // Starters
   {
     id: 'p1', rosterId: 'dummy-team', name: 'Patrick Mahomes', position: 'QB', teamKey: 'KC', teamName: 'Kansas City Chiefs',
@@ -270,7 +270,7 @@ export const dummyMyTeam: MyTeamPlayer[] = [
 
 // ─── Recent Transactions ─────────────────────────────────────────────────────
 
-export const dummyTransactions: RecentTransaction[] = [
+export const dummyTransactions: Array<RecentTransaction> = [
   { id: 't1', type: 'add', playerName: 'Sam LaPorta', position: 'TE', teamKey: 'DET', fantasyTeam: 'Touchdown Titans', timestamp: '2026-03-02T18:00:00Z' },
   { id: 't2', type: 'drop', playerName: 'Cole Kmet', position: 'TE', teamKey: 'CHI', fantasyTeam: 'Touchdown Titans', timestamp: '2026-03-02T18:00:00Z' },
   { id: 't3', type: 'add', playerName: 'Tony Pollard', position: 'RB', teamKey: 'TEN', fantasyTeam: 'Touchdown Titans', timestamp: '2026-03-01T10:30:00Z' },
@@ -279,7 +279,7 @@ export const dummyTransactions: RecentTransaction[] = [
 
 // ─── Top Performers (Week 14) ────────────────────────────────────────────────
 
-export const dummyTopPerformers: TopPerformer[] = [
+export const dummyTopPerformers: Array<TopPerformer> = [
   { rank: 1, playerName: 'Josh Allen', position: 'QB', teamKey: 'BUF', points: 48.2, headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3918298.png' },
   { rank: 2, playerName: 'Christian McCaffrey', position: 'RB', teamKey: 'SF', points: 42.7, headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3054211.png' },
   { rank: 3, playerName: 'CeeDee Lamb', position: 'WR', teamKey: 'DAL', points: 38.5, headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4241389.png' },
@@ -308,7 +308,7 @@ export interface UserLeagueTeam {
   opponentCurrentScore: number
 }
 
-export const dummyUserLeagues: UserLeagueTeam[] = [
+export const dummyUserLeagues: Array<UserLeagueTeam> = [
   {
     leagueId: 'l1',
     leagueName: 'The Gridiron Gang',
@@ -412,7 +412,7 @@ export function getTeamBadgeStyle(teamKey: string): { color: string; backgroundC
   }
 }
 
-export const teamColors: Record<string, { primary: string; secondary: string }> = {
+export const teamColors: Record<string, { primary: string; secondary: string } | undefined> = {
   KC: { primary: '#E31837', secondary: '#FFB81C' },
   SF: { primary: '#AA0000', secondary: '#B3995D' },
   DAL: { primary: '#003594', secondary: '#041E42' },

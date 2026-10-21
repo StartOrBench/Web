@@ -44,6 +44,10 @@ export function useImportedTeams(): ImportedTeams {
       }
 
       const leagues = await Promise.all(teams.map((team) => getFantasyLeagueById(team.leagueId)))
+      // TS doesn't re-widen `cancelled` across repeated `await`s in the same
+      // function, so it wrongly sees this as dead — but the cleanup below can
+      // still flip it between the two awaits above.
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
       if (cancelled) return
 
       const locked = teams

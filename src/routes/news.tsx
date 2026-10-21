@@ -5,15 +5,16 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   BarChart2,
-  Star,
-  ExternalLink,
   Clock,
+  ExternalLink,
   Filter,
+  Star,
 } from 'lucide-react'
 import { LazyLoadImage } from 'react-lazy-load-image-component'
 import 'react-lazy-load-image-component/src/effects/blur.css'
 
-import { dummyNews, type NewsArticle } from '@/data/dummy'
+import type { NewsArticle } from '@/data/dummy'
+import { dummyNews } from '@/data/dummy'
 
 export const Route = createFileRoute('/news')({
   component: NewsPage,
@@ -242,7 +243,7 @@ function NewsPage() {
       ? dummyNews
       : dummyNews.filter((a) => a.category === activeFilter)
 
-  const featured = filtered[0]
+  const featured = filtered.at(0)
   const rest = filtered.slice(1)
 
   return (

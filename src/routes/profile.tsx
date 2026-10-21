@@ -1,26 +1,27 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { useState, useEffect } from 'react'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
 import {
-  User,
-  Mail,
-  Pencil,
-  Check,
-  X,
-  Trophy,
-  TrendingUp,
-  TrendingDown,
-  Minus,
+  AlertCircle,
   CalendarDays,
-  Users,
-  Plus,
+  Check,
   Download,
   Loader2,
-  AlertCircle,
+  Mail,
+  Minus,
+  Pencil,
+  Plus,
+  TrendingDown,
+  TrendingUp,
+  Trophy,
+  User,
+  Users,
+  X,
 } from 'lucide-react'
-import { getFantasyTeamsByUser, getFantasyLeagueById, updateUser as saveUser } from '@/lib/api'
+import type { UserLeagueTeam } from '@/data/dummy'
+import { getFantasyLeagueById, getFantasyTeamsByUser, updateUser as saveUser } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
 import { useNflWeek } from '@/hooks/useNflWeek'
-import { dummyUserLeagues, type UserLeagueTeam } from '@/data/dummy'
+import { dummyUserLeagues } from '@/data/dummy'
 
 export const Route = createFileRoute('/profile')({
   component: ProfilePage,
@@ -67,7 +68,7 @@ export default function ProfilePage() {
     username: user?.username ?? '',
     email: user?.email ?? '',
   })
-  const [leagues, setLeagues] = useState<UserLeagueTeam[]>(dummyUserLeagues)
+  const [leagues, setLeagues] = useState<Array<UserLeagueTeam>>(dummyUserLeagues)
   const [leaguesLoading, setLeaguesLoading] = useState(false)
 
   useEffect(() => {
@@ -86,9 +87,13 @@ export default function ProfilePage() {
         teams.map((team) => getFantasyLeagueById(team.leagueId))
       )
 
+      // TS doesn't re-widen `cancelled` across repeated `await`s in the same
+      // function, so it wrongly sees this as dead — but the cleanup below can
+      // still flip it between awaits.
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
       if (cancelled) return
 
-      const mapped: UserLeagueTeam[] = teams.map((team, i) => {
+      const mapped: Array<UserLeagueTeam> = teams.map((team, i) => {
         const league = leagueResults[i]
         return {
           leagueId: String(team.leagueId),
@@ -128,7 +133,7 @@ export default function ProfilePage() {
 
   if (!user) return null
 
-  const initials = `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase()
+  const initials = `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase()
 
   async function handleSave() {
     setSaving(true)
