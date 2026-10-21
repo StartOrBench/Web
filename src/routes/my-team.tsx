@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Loader2,
   Users,
+  Sparkles,
 } from 'lucide-react'
 
 import type { PlayerTrend } from '@/hooks/usePlayerTrend'
@@ -240,6 +241,46 @@ function assignSlots(players: MyTeamPlayer[]): MyTeamPlayer[] {
   return [...starters, ...bench]
 }
 
+// Which positions can fill each starter slot, in fill order. The exact-position
+// slots (QB, RB1/RB2, WR1/WR2, TE, K, DEF) are listed before FLEX on purpose:
+// they have no flexibility, so they must claim their best-available player
+// first — FLEX then gets the single best player left over from RB/WR/TE. That
+// ordering is what makes the greedy pick below optimal, not just a heuristic.
+const OPTIMIZE_SLOT_ORDER: Array<{ slot: string; positions: Array<string> }> = [
+  { slot: 'QB', positions: ['QB'] },
+  { slot: 'RB1', positions: ['RB'] },
+  { slot: 'RB2', positions: ['RB'] },
+  { slot: 'WR1', positions: ['WR'] },
+  { slot: 'WR2', positions: ['WR'] },
+  { slot: 'TE', positions: ['TE'] },
+  { slot: 'K', positions: ['K'] },
+  { slot: 'DEF', positions: ['DEF'] },
+  { slot: 'FLEX', positions: ['RB', 'WR', 'TE'] },
+]
+
+/**
+ * Reassigns `players` (any players available to start — i.e. not already on
+ * IR) to starter slots so total projected points is maximized, benching
+ * everyone else. Players are consumed highest-projected-first within each
+ * slot's eligible positions, which is optimal for this slot layout (see
+ * `OPTIMIZE_SLOT_ORDER`): fixed-position slots take their best player before
+ * FLEX gets a chance at it, so FLEX only ever sees genuine leftovers.
+ */
+function optimizeLineup(players: Array<MyTeamPlayer>): Array<MyTeamPlayer> {
+  const remaining = [...players].sort((a, b) => b.projectedPoints - a.projectedPoints)
+  const starters: Array<MyTeamPlayer> = []
+
+  for (const { slot, positions } of OPTIMIZE_SLOT_ORDER) {
+    const idx = remaining.findIndex((p) => positions.includes(p.position))
+    if (idx === -1) continue
+    const [player] = remaining.splice(idx, 1)
+    starters.push({ ...player, slot, isStarter: true })
+  }
+
+  const bench = remaining.map((p) => ({ ...p, slot: 'BN', isStarter: false }))
+  return [...starters, ...bench]
+}
+
 function MyTeamPage() {
   const { user } = useAuth()
   const { players, loading: rosterLoading } = useMyRoster()
@@ -363,6 +404,17 @@ function MyTeamPage() {
     setSelectedPlayer(null)
   }
 
+  // Recompute the highest-projected starting lineup from whoever isn't on IR,
+  // leaving IR'd players in place. Like drag-and-drop, this only updates local
+  // state — there's no roster-save endpoint yet, so a refresh reverts it.
+  const optimizeRoster = () => {
+    setRoster((prev) => {
+      const reservedPlayers = prev.filter((p) => p.slot === 'IR')
+      const available = prev.filter((p) => p.slot !== 'IR')
+      return [...optimizeLineup(available), ...reservedPlayers]
+    })
+  }
+
   if (!user) {
     return (
       <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center text-center px-4">
@@ -405,6 +457,14 @@ function MyTeamPage() {
               <p className="text-xs text-gray-400">Projected Score</p>
               <p className="text-2xl font-black text-green-400">{totalProjected.toFixed(1)}</p>
             </div>
+            <button
+              onClick={optimizeRoster}
+              disabled={roster.length === 0}
+              className="flex items-center gap-2 px-3 py-2 bg-green-600 hover:bg-green-500 disabled:opacity-50 disabled:hover:bg-green-600 text-white text-sm font-semibold rounded-lg transition-colors"
+            >
+              <Sparkles size={14} />
+              <span className="hidden sm:block">Optimize Lineup</span>
+            </button>
             <button
               onClick={resetRoster}
               className="flex items-center gap-2 px-3 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm rounded-lg border border-gray-700 transition-colors"
