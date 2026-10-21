@@ -779,6 +779,53 @@ export async function getFantasyRosterByUser(userId: string): Promise<FantasyRos
   }
 }
 
+/** Body for `PUT /fantasy/rosters/{teamId}/lineup` — the team's full set of starters; everyone else gets benched. */
+export interface SaveLineupRequest {
+  playerIds: Array<string>
+  defIds: Array<string>
+}
+
+export type SaveLineupResult =
+  | { ok: true }
+  | { ok: false; error: string }
+
+/**
+ * PUT /fantasy/rosters/{teamId}/lineup — replace one fantasy team's starters.
+ * Idempotent (sending the same body twice is a no-op); team owner or ADMIN
+ * only; native (SOB) leagues only — a league synced from Sleeper/ESPN 409s,
+ * since the import pipeline overwrites that roster daily anyway. Starters
+ * must fit the league's roster slots or the backend 400s.
+ */
+export async function saveFantasyLineup(
+  teamId: string,
+  request: SaveLineupRequest,
+): Promise<SaveLineupResult> {
+  try {
+    const res = await apiFetch(`/fantasy/rosters/${teamId}/lineup`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    })
+
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, error: 'Your session has expired. Please sign in again.' }
+    }
+    if (res.status === 409) {
+      return { ok: false, error: "This league's roster is synced from an import and can't be edited here." }
+    }
+    if (res.status === 400) {
+      return { ok: false, error: "That lineup doesn't fit this league's roster slots." }
+    }
+    if (!res.ok) {
+      return { ok: false, error: `Could not save the lineup (server returned ${res.status}).` }
+    }
+    return { ok: true }
+  } catch (err) {
+    console.error('saveFantasyLineup error:', err)
+    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+  }
+}
+
 // ─── Third-party league import ────────────────────────────────────────────────
 // `POST /import` links the caller's Sleeper or ESPN account and imports its
 // leagues. Which fields matter depends on the provider: Sleeper takes a username

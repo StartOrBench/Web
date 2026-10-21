@@ -9,6 +9,7 @@ import {
   Loader2,
   Users,
   Sparkles,
+  Save,
 } from 'lucide-react'
 
 import type { PlayerTrend } from '@/hooks/usePlayerTrend'
@@ -20,6 +21,7 @@ import { getTeamBadgeStyle, type MyTeamPlayer } from '@/data/dummy'
 import { useMyRoster } from '@/hooks/useMyRoster'
 import { RECENT_WEEKS, usePlayerTrends } from '@/hooks/usePlayerTrend'
 import { useAuth } from '@/context/AuthContext'
+import { saveFantasyLineup } from '@/lib/api'
 
 export const Route = createFileRoute('/my-team')({
   component: MyTeamPage,
@@ -281,14 +283,65 @@ function optimizeLineup(players: Array<MyTeamPlayer>): Array<MyTeamPlayer> {
   return [...starters, ...bench]
 }
 
+// ─── Lineup saving ────────────────────────────────────────────────────────────
+// A user's roster can span more than one fantasy team (`rosterId`), but the
+// save endpoint is per-team (`PUT /fantasy/rosters/{teamId}/lineup`, taking that
+// team's full starter set). So saving groups the current starters by team and
+// only PUTs the teams whose starter set actually changed from what was loaded —
+// one request per edited team, not one per drag or one for every team the user
+// owns.
+
+interface TeamLineup {
+  playerIds: Array<string>
+  defIds: Array<string>
+}
+
+function startersByTeam(players: Array<MyTeamPlayer>): Map<string, TeamLineup> {
+  const byTeam = new Map<string, TeamLineup>()
+  for (const p of players) {
+    if (!p.isStarter) continue
+    const lineup = byTeam.get(p.rosterId) ?? { playerIds: [], defIds: [] }
+    if (p.position === 'DEF') lineup.defIds.push(p.id)
+    else lineup.playerIds.push(p.id)
+    byTeam.set(p.rosterId, lineup)
+  }
+  return byTeam
+}
+
+function sameLineup(a: TeamLineup | undefined, b: TeamLineup | undefined): boolean {
+  const aPlayers = [...(a?.playerIds ?? [])].sort()
+  const bPlayers = [...(b?.playerIds ?? [])].sort()
+  const aDefs = [...(a?.defIds ?? [])].sort()
+  const bDefs = [...(b?.defIds ?? [])].sort()
+  return (
+    aPlayers.length === bPlayers.length &&
+    aDefs.length === bDefs.length &&
+    aPlayers.every((id, i) => id === bPlayers[i]) &&
+    aDefs.every((id, i) => id === bDefs[i])
+  )
+}
+
 function MyTeamPage() {
   const { user } = useAuth()
-  const { players, loading: rosterLoading } = useMyRoster()
+  const { players, loading: rosterLoading, refetch } = useMyRoster()
   const [roster, setRoster] = useState<MyTeamPlayer[]>([])
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null)
   const [selectedPlayer, setSelectedPlayer] = useState<MyTeamPlayer | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const dragPayload = useRef<string | null>(null)
+
+  // `players` is the lineup as last loaded from (or saved to) the server; the
+  // save button only sends teams whose starter set differs from it, and is
+  // disabled entirely when nothing does.
+  const savedByTeam = useMemo(() => startersByTeam(players), [players])
+  const currentByTeam = useMemo(() => startersByTeam(roster), [roster])
+  const changedTeamIds = useMemo(() => {
+    const teamIds = new Set([...savedByTeam.keys(), ...currentByTeam.keys()])
+    return [...teamIds].filter((id) => !sameLineup(savedByTeam.get(id), currentByTeam.get(id)))
+  }, [savedByTeam, currentByTeam])
+  const isDirty = changedTeamIds.length > 0
 
   // One request per rostered player, shared with the card each row opens. A team
   // defense is skipped: it has no row in `nfl_players`, so there is no weekly
@@ -402,17 +455,43 @@ function MyTeamPage() {
   const resetRoster = () => {
     setRoster(assignSlots(players))
     setSelectedPlayer(null)
+    setSaveError(null)
   }
 
   // Recompute the highest-projected starting lineup from whoever isn't on IR,
   // leaving IR'd players in place. Like drag-and-drop, this only updates local
-  // state — there's no roster-save endpoint yet, so a refresh reverts it.
+  // state — nothing reaches the backend until Save Lineup is clicked.
   const optimizeRoster = () => {
     setRoster((prev) => {
       const reservedPlayers = prev.filter((p) => p.slot === 'IR')
       const available = prev.filter((p) => p.slot !== 'IR')
       return [...optimizeLineup(available), ...reservedPlayers]
     })
+  }
+
+  // Commits the current lineup to the backend: one PUT per team whose starter
+  // set actually changed, batched into a single click rather than one call per
+  // drag or optimize. On success the baseline is refetched so the dirty check
+  // (and a later Reset) compares against what the server now has.
+  const saveLineup = async () => {
+    setSaving(true)
+    setSaveError(null)
+
+    const results = await Promise.all(
+      changedTeamIds.map((teamId) =>
+        saveFantasyLineup(teamId, currentByTeam.get(teamId) ?? { playerIds: [], defIds: [] }),
+      ),
+    )
+
+    setSaving(false)
+
+    const failed = results.filter((r) => !r.ok)
+    if (failed.length > 0) {
+      setSaveError(failed.map((r) => r.error).join(' '))
+      return
+    }
+
+    refetch()
   }
 
   if (!user) {
@@ -450,6 +529,9 @@ function MyTeamPage() {
                   Loading roster…
                 </span>
               )}
+              {!rosterLoading && isDirty && !saving && (
+                <span className="ml-2 text-yellow-400">· Unsaved changes</span>
+              )}
             </p>
           </div>
           <div className="flex items-center gap-3 flex-shrink-0">
@@ -460,20 +542,35 @@ function MyTeamPage() {
             <button
               onClick={optimizeRoster}
               disabled={roster.length === 0}
-              className="flex items-center gap-2 px-3 py-2 bg-green-600 hover:bg-green-500 disabled:opacity-50 disabled:hover:bg-green-600 text-white text-sm font-semibold rounded-lg transition-colors"
+              className="flex items-center gap-2 px-3 py-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 disabled:hover:bg-gray-800 text-gray-300 text-sm rounded-lg border border-gray-700 transition-colors"
             >
               <Sparkles size={14} />
               <span className="hidden sm:block">Optimize Lineup</span>
             </button>
             <button
               onClick={resetRoster}
-              className="flex items-center gap-2 px-3 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm rounded-lg border border-gray-700 transition-colors"
+              disabled={saving}
+              className="flex items-center gap-2 px-3 py-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 text-gray-300 text-sm rounded-lg border border-gray-700 transition-colors"
             >
               <RotateCcw size={14} />
               <span className="hidden sm:block">Reset</span>
             </button>
+            <button
+              onClick={saveLineup}
+              disabled={!isDirty || saving}
+              className="flex items-center gap-2 px-3 py-2 bg-green-600 hover:bg-green-500 disabled:opacity-50 disabled:hover:bg-green-600 text-white text-sm font-semibold rounded-lg transition-colors"
+            >
+              {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+              <span className="hidden sm:block">{saving ? 'Saving…' : 'Save Lineup'}</span>
+            </button>
           </div>
         </div>
+        {saveError && (
+          <p className="mt-2 flex items-center gap-1.5 text-sm text-red-400">
+            <AlertCircle size={13} />
+            {saveError}
+          </p>
+        )}
       </div>
 
       <div className="px-4 sm:px-6 py-6">
