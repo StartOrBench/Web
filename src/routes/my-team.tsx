@@ -23,6 +23,12 @@ import { useMyRoster } from '@/hooks/useMyRoster'
 import { RECENT_WEEKS, usePlayerTrends } from '@/hooks/usePlayerTrend'
 import { useAuth } from '@/context/AuthContext'
 import { saveFantasyLineup } from '@/lib/api'
+import {
+  clearLineupDraft,
+  type LineupDraft,
+  readLineupDraft,
+  writeLineupDraft,
+} from '@/lib/lineupDraft'
 
 export const Route = createFileRoute('/my-team')({
   component: MyTeamPage,
@@ -337,6 +343,28 @@ function sameLineup(a: TeamLineup | undefined, b: TeamLineup | undefined): boole
   )
 }
 
+/**
+ * Re-applies a saved draft's `slot`/`isStarter` onto a freshly loaded roster.
+ * A non-bench/IR slot can only be held by one player, so if the roster
+ * changed underneath the draft (a trade, a drop) and two players now claim
+ * the same starter slot, the later one benches instead of silently
+ * disappearing from `slotToPlayer`.
+ */
+function applyLineupDraft(base: Array<MyTeamPlayer>, draft: LineupDraft): Array<MyTeamPlayer> {
+  const claimedSlots = new Set<string>()
+  return base.map((p) => {
+    const entry = draft[p.id]
+    if (!entry) return p
+
+    const isUniqueSlot = entry.slot !== 'BN' && entry.slot !== 'IR'
+    if (isUniqueSlot) {
+      if (claimedSlots.has(entry.slot)) return { ...p, slot: 'BN', isStarter: false }
+      claimedSlots.add(entry.slot)
+    }
+    return { ...p, slot: entry.slot, isStarter: entry.isStarter }
+  })
+}
+
 function MyTeamPage() {
   const { user } = useAuth()
   const { players, loading: rosterLoading, refetch } = useMyRoster()
@@ -376,11 +404,30 @@ function MyTeamPage() {
 
   // The hook hands back an unslotted roster; slotting it is this page's job.
   // Copied into local state because drag-and-drop mutates the lineup, and a
-  // refetch (sign-in, sign-out) should reset it to the server's version.
+  // refetch (sign-in, sign-out) should reset it to the server's version — but
+  // first check for a draft of unsaved edits from before the last refresh and
+  // restore those on top, so a reload doesn't silently throw away work that
+  // was never committed with Save Lineup.
   useEffect(() => {
-    setRoster(assignSlots(players))
+    const base = assignSlots(players)
+    const draft = user?.id ? readLineupDraft(user.id) : null
+    setRoster(draft ? applyLineupDraft(base, draft) : base)
     setSelectedPlayer(null)
-  }, [players])
+  }, [players, user?.id])
+
+  // Mirrors the current lineup to localStorage while it differs from the
+  // server's version, and clears it once it doesn't — whether because of a
+  // Reset, or because Save Lineup just synced it back to matching.
+  useEffect(() => {
+    if (!user?.id) return
+    if (changedTeamIds.length > 0) {
+      const draft: LineupDraft = {}
+      for (const p of roster) draft[p.id] = { slot: p.slot, isStarter: p.isStarter }
+      writeLineupDraft(user.id, draft)
+    } else {
+      clearLineupDraft(user.id)
+    }
+  }, [roster, changedTeamIds, user?.id])
 
   // Map slot keys to players
   const slotToPlayer: Record<string, MyTeamPlayer | undefined> = {}
