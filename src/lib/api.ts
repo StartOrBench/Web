@@ -449,7 +449,7 @@ export interface FantasyRosterEntry {
 /** GET /players/{playerId} — returns NflPlayerSummary (stats) or null */
 export async function getPlayerById(playerId: string): Promise<NflPlayerSummary | null> {
   try {
-    const res = await fetch(`${BASE_URL}/players/${playerId}`)
+    const res = await apiFetch(`/players/${playerId}`)
     if (res.status === 404) return null
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
@@ -462,8 +462,8 @@ export async function getPlayerById(playerId: string): Promise<NflPlayerSummary 
 /** GET /players?name= — returns summary list (fantasy stats, no headshot) */
 export async function searchPlayersByName(name: string): Promise<Array<NflPlayerSummary>> {
   try {
-    const res = await fetch(
-      `${BASE_URL}/players?name=${encodeURIComponent(name)}`,
+    const res = await apiFetch(
+      `/players?name=${encodeURIComponent(name)}`,
     )
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
@@ -476,7 +476,7 @@ export async function searchPlayersByName(name: string): Promise<Array<NflPlayer
 /** GET /players/getAllActive — returns all active players with full data */
 export async function getAllActivePlayers(): Promise<Array<NflPlayer>> {
   try {
-    const res = await fetch(`${BASE_URL}/players/getAllActive`)
+    const res = await apiFetch(`/players/getAllActive`)
     if (res.status === 204) return []
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
@@ -489,8 +489,8 @@ export async function getAllActivePlayers(): Promise<Array<NflPlayer>> {
 /** GET /players/getAllActive/{position}/all — all active players for a position */
 export async function getActivePlayersByPositionAll(position: string): Promise<Array<NflPlayer>> {
   try {
-    const res = await fetch(
-      `${BASE_URL}/players/getAllActive/${position.toUpperCase()}/all`,
+    const res = await apiFetch(
+      `/players/getAllActive/${position.toUpperCase()}/all`,
     )
     if (res.status === 204) return []
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -508,8 +508,8 @@ export async function getActivePlayersByPositionPaged(
   size = 25,
 ): Promise<Array<NflPlayer>> {
   try {
-    const res = await fetch(
-      `${BASE_URL}/players/getAllActive/${position.toUpperCase()}?page=${page}&size=${size}`,
+    const res = await apiFetch(
+      `/players/getAllActive/${position.toUpperCase()}?page=${page}&size=${size}`,
     )
     if (res.status === 204) return []
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -524,7 +524,7 @@ export async function getActivePlayersByPositionPaged(
 
 export async function getTeamByKey(teamKey: string): Promise<NflTeam | null> {
   try {
-    const res = await fetch(`${BASE_URL}/teams/${teamKey.toUpperCase()}`)
+    const res = await apiFetch(`/teams/${teamKey.toUpperCase()}`)
     if (res.status === 404) return null
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
@@ -537,7 +537,7 @@ export async function getTeamByKey(teamKey: string): Promise<NflTeam | null> {
 /** GET /teams/{teamKey}/roster — player summaries with season stats for a team */
 export async function getTeamRoster(teamKey: string): Promise<Array<NflPlayerSummary>> {
   try {
-    const res = await fetch(`${BASE_URL}/teams/${teamKey.toUpperCase()}/roster`)
+    const res = await apiFetch(`/teams/${teamKey.toUpperCase()}/roster`)
     if (res.status === 204) return []
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
@@ -553,8 +553,8 @@ export async function getTeamPositionRoster(
   position: string,
 ): Promise<Array<NflPlayerSummary>> {
   try {
-    const res = await fetch(
-      `${BASE_URL}/teams/${teamKey.toUpperCase()}/${position.toUpperCase()}`,
+    const res = await apiFetch(
+      `/teams/${teamKey.toUpperCase()}/${position.toUpperCase()}`,
     )
     if (res.status === 204) return []
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -570,7 +570,7 @@ export async function getTeamPositionRoster(
 /** GET /stats/weekly/{week}/top_five — top 5 fantasy performers for a given week (2024 season) */
 export async function getWeeklyTopFive(week: number): Promise<Array<NflWeeklyLeader>> {
   try {
-    const res = await fetch(`${BASE_URL}/stats/weekly/${week}/top_five`)
+    const res = await apiFetch(`/stats/weekly/${week}/top_five`)
     if (res.status === 204) return []
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
@@ -593,7 +593,7 @@ export async function getPlayerSeasonStats(
   season: number,
 ): Promise<NflPlayerSeasonStats | null> {
   try {
-    const res = await fetch(`${BASE_URL}/stats/${season}/playerStats/${playerId}`)
+    const res = await apiFetch(`/stats/${season}/playerStats/${playerId}`)
     if (res.status === 404) return null
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
@@ -614,7 +614,7 @@ export async function getPlayerSeasonStats(
  */
 export async function getPlayerPointsTrend(playerId: string): Promise<Array<NflWeeklyPoints>> {
   try {
-    const res = await fetch(`${BASE_URL}/stats/weekly/trend/${playerId}`)
+    const res = await apiFetch(`/stats/weekly/trend/${playerId}`)
     if (res.status === 204 || res.status === 404) return []
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
