@@ -38,6 +38,8 @@ export interface WeeklyMatchup {
 
 export interface MyTeamPlayer {
   id: string
+  /** The fantasy team (`fantasy_rosters.roster_id`) this player is rostered on — which lineup a save writes to. */
+  rosterId: string
   name: string
   position: string
   teamKey: string
@@ -71,7 +73,7 @@ export interface TopPerformer {
 
 // ─── News Articles ──────────────────────────────────────────────────────────
 
-export const dummyNews: NewsArticle[] = [
+export const dummyNews: Array<NewsArticle> = [
   {
     id: '1',
     title: 'Patrick Mahomes clears concussion protocol, expected to start Sunday',
@@ -166,7 +168,7 @@ export const dummyNews: NewsArticle[] = [
 
 // ─── League Standings ────────────────────────────────────────────────────────
 
-export const dummyStandings: FantasyStanding[] = [
+export const dummyStandings: Array<FantasyStanding> = [
   { rank: 1, teamName: 'Gridiron Gurus', owner: 'Alex Z.', wins: 11, losses: 2, ties: 0, pointsFor: 1842.4, pointsAgainst: 1534.2, streak: '3W' },
   { rank: 2, teamName: 'Touchdown Titans', owner: 'You', wins: 10, losses: 3, ties: 0, pointsFor: 1798.6, pointsAgainst: 1612.8, streak: '1W' },
   { rank: 3, teamName: 'Red Zone Rangers', owner: 'Mike T.', wins: 9, losses: 4, ties: 0, pointsFor: 1721.0, pointsAgainst: 1689.5, streak: '2W' },
@@ -181,7 +183,7 @@ export const dummyStandings: FantasyStanding[] = [
 
 // ─── Weekly Matchups ─────────────────────────────────────────────────────────
 
-export const dummyMatchups: WeeklyMatchup[] = [
+export const dummyMatchups: Array<WeeklyMatchup> = [
   { id: 'm1', week: 15, homeTeam: 'Touchdown Titans', homeOwner: 'You', homeScore: 142.8, awayTeam: 'Red Zone Rangers', awayOwner: 'Mike T.', awayScore: 131.4, isCompleted: false },
   { id: 'm2', week: 15, homeTeam: 'Gridiron Gurus', homeOwner: 'Alex Z.', homeScore: 168.2, awayTeam: 'Blitz Kings', awayOwner: 'Sarah P.', awayScore: 120.7, isCompleted: false },
   { id: 'm3', week: 15, homeTeam: 'Fantasy Phenoms', homeOwner: 'Chris R.', homeScore: 98.4, awayTeam: 'The Bomb Squad', awayOwner: 'David L.', awayScore: 115.9, isCompleted: false },
@@ -191,76 +193,76 @@ export const dummyMatchups: WeeklyMatchup[] = [
 
 // ─── My Team Roster ──────────────────────────────────────────────────────────
 
-export const dummyMyTeam: MyTeamPlayer[] = [
+export const dummyMyTeam: Array<MyTeamPlayer> = [
   // Starters
   {
-    id: 'p1', name: 'Patrick Mahomes', position: 'QB', teamKey: 'KC', teamName: 'Kansas City Chiefs',
+    id: 'p1', rosterId: 'dummy-team', name: 'Patrick Mahomes', position: 'QB', teamKey: 'KC', teamName: 'Kansas City Chiefs',
     projectedPoints: 28.4, lastWeekPoints: 32.1, status: 'active', isStarter: true, slot: 'QB',
     headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3139477.png',
   },
   {
-    id: 'p2', name: 'Christian McCaffrey', position: 'RB', teamKey: 'SF', teamName: 'San Francisco 49ers',
+    id: 'p2', rosterId: 'dummy-team', name: 'Christian McCaffrey', position: 'RB', teamKey: 'SF', teamName: 'San Francisco 49ers',
     projectedPoints: 24.6, lastWeekPoints: 18.9, status: 'questionable', isStarter: true, slot: 'RB1',
     headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3054211.png',
   },
   {
-    id: 'p3', name: 'Derrick Henry', position: 'RB', teamKey: 'BAL', teamName: 'Baltimore Ravens',
+    id: 'p3', rosterId: 'dummy-team', name: 'Derrick Henry', position: 'RB', teamKey: 'BAL', teamName: 'Baltimore Ravens',
     projectedPoints: 19.2, lastWeekPoints: 22.4, status: 'active', isStarter: true, slot: 'RB2',
     headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3054245.png',
   },
   {
-    id: 'p4', name: 'CeeDee Lamb', position: 'WR', teamKey: 'DAL', teamName: 'Dallas Cowboys',
+    id: 'p4', rosterId: 'dummy-team', name: 'CeeDee Lamb', position: 'WR', teamKey: 'DAL', teamName: 'Dallas Cowboys',
     projectedPoints: 22.8, lastWeekPoints: 26.5, status: 'active', isStarter: true, slot: 'WR1',
     headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4241389.png',
   },
   {
-    id: 'p5', name: 'Tyreek Hill', position: 'WR', teamKey: 'MIA', teamName: 'Miami Dolphins',
+    id: 'p5', rosterId: 'dummy-team', name: 'Tyreek Hill', position: 'WR', teamKey: 'MIA', teamName: 'Miami Dolphins',
     projectedPoints: 18.4, lastWeekPoints: 14.2, status: 'active', isStarter: true, slot: 'WR2',
     headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3054211.png',
   },
   {
-    id: 'p6', name: 'Travis Kelce', position: 'TE', teamKey: 'KC', teamName: 'Kansas City Chiefs',
+    id: 'p6', rosterId: 'dummy-team', name: 'Travis Kelce', position: 'TE', teamKey: 'KC', teamName: 'Kansas City Chiefs',
     projectedPoints: 16.7, lastWeekPoints: 19.8, status: 'active', isStarter: true, slot: 'TE',
     headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/2576980.png',
   },
   {
-    id: 'p7', name: 'Justin Jefferson', position: 'WR', teamKey: 'MIN', teamName: 'Minnesota Vikings',
+    id: 'p7', rosterId: 'dummy-team', name: 'Justin Jefferson', position: 'WR', teamKey: 'MIN', teamName: 'Minnesota Vikings',
     projectedPoints: 20.1, lastWeekPoints: 17.3, status: 'active', isStarter: true, slot: 'FLEX',
     headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4262921.png',
   },
   {
-    id: 'p8', name: 'Harrison Butker', position: 'K', teamKey: 'KC', teamName: 'Kansas City Chiefs',
+    id: 'p8', rosterId: 'dummy-team', name: 'Harrison Butker', position: 'K', teamKey: 'KC', teamName: 'Kansas City Chiefs',
     projectedPoints: 9.2, lastWeekPoints: 11.0, status: 'active', isStarter: true, slot: 'K',
     headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3054984.png',
   },
   {
-    id: 'p9', name: 'San Francisco 49ers', position: 'DEF', teamKey: 'SF', teamName: 'San Francisco 49ers',
+    id: 'p9', rosterId: 'dummy-team', name: 'San Francisco 49ers', position: 'DEF', teamKey: 'SF', teamName: 'San Francisco 49ers',
     projectedPoints: 10.4, lastWeekPoints: 13.0, status: 'active', isStarter: true, slot: 'DEF',
     headshotUrl: 'https://a.espncdn.com/i/teamlogos/nfl/500/sf.png',
   },
   // Bench
   {
-    id: 'p10', name: 'Jaylen Waddle', position: 'WR', teamKey: 'MIA', teamName: 'Miami Dolphins',
+    id: 'p10', rosterId: 'dummy-team', name: 'Jaylen Waddle', position: 'WR', teamKey: 'MIA', teamName: 'Miami Dolphins',
     projectedPoints: 14.8, lastWeekPoints: 8.4, status: 'active', isStarter: false, slot: 'BN',
     headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4426348.png',
   },
   {
-    id: 'p11', name: 'Tony Pollard', position: 'RB', teamKey: 'TEN', teamName: 'Tennessee Titans',
+    id: 'p11', rosterId: 'dummy-team', name: 'Tony Pollard', position: 'RB', teamKey: 'TEN', teamName: 'Tennessee Titans',
     projectedPoints: 11.2, lastWeekPoints: 9.7, status: 'active', isStarter: false, slot: 'BN',
     headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4037523.png',
   },
   {
-    id: 'p12', name: 'Stefon Diggs', position: 'WR', teamKey: 'HOU', teamName: 'Houston Texans',
+    id: 'p12', rosterId: 'dummy-team', name: 'Stefon Diggs', position: 'WR', teamKey: 'HOU', teamName: 'Houston Texans',
     projectedPoints: 12.6, lastWeekPoints: 6.2, status: 'questionable', isStarter: false, slot: 'BN',
     headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/2976516.png',
   },
   {
-    id: 'p13', name: 'Sam LaPorta', position: 'TE', teamKey: 'DET', teamName: 'Detroit Lions',
+    id: 'p13', rosterId: 'dummy-team', name: 'Sam LaPorta', position: 'TE', teamKey: 'DET', teamName: 'Detroit Lions',
     projectedPoints: 10.8, lastWeekPoints: 14.3, status: 'active', isStarter: false, slot: 'BN',
     headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4427985.png',
   },
   {
-    id: 'p14', name: 'Gus Edwards', position: 'RB', teamKey: 'LAC', teamName: 'Los Angeles Chargers',
+    id: 'p14', rosterId: 'dummy-team', name: 'Gus Edwards', position: 'RB', teamKey: 'LAC', teamName: 'Los Angeles Chargers',
     projectedPoints: 8.4, lastWeekPoints: 11.6, status: 'out', isStarter: false, slot: 'IR',
     headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3056750.png',
   },
@@ -268,7 +270,7 @@ export const dummyMyTeam: MyTeamPlayer[] = [
 
 // ─── Recent Transactions ─────────────────────────────────────────────────────
 
-export const dummyTransactions: RecentTransaction[] = [
+export const dummyTransactions: Array<RecentTransaction> = [
   { id: 't1', type: 'add', playerName: 'Sam LaPorta', position: 'TE', teamKey: 'DET', fantasyTeam: 'Touchdown Titans', timestamp: '2026-03-02T18:00:00Z' },
   { id: 't2', type: 'drop', playerName: 'Cole Kmet', position: 'TE', teamKey: 'CHI', fantasyTeam: 'Touchdown Titans', timestamp: '2026-03-02T18:00:00Z' },
   { id: 't3', type: 'add', playerName: 'Tony Pollard', position: 'RB', teamKey: 'TEN', fantasyTeam: 'Touchdown Titans', timestamp: '2026-03-01T10:30:00Z' },
@@ -277,7 +279,7 @@ export const dummyTransactions: RecentTransaction[] = [
 
 // ─── Top Performers (Week 14) ────────────────────────────────────────────────
 
-export const dummyTopPerformers: TopPerformer[] = [
+export const dummyTopPerformers: Array<TopPerformer> = [
   { rank: 1, playerName: 'Josh Allen', position: 'QB', teamKey: 'BUF', points: 48.2, headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3918298.png' },
   { rank: 2, playerName: 'Christian McCaffrey', position: 'RB', teamKey: 'SF', points: 42.7, headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3054211.png' },
   { rank: 3, playerName: 'CeeDee Lamb', position: 'WR', teamKey: 'DAL', points: 38.5, headshotUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4241389.png' },
@@ -306,7 +308,7 @@ export interface UserLeagueTeam {
   opponentCurrentScore: number
 }
 
-export const dummyUserLeagues: UserLeagueTeam[] = [
+export const dummyUserLeagues: Array<UserLeagueTeam> = [
   {
     leagueId: 'l1',
     leagueName: 'The Gridiron Gang',
@@ -410,7 +412,7 @@ export function getTeamBadgeStyle(teamKey: string): { color: string; backgroundC
   }
 }
 
-export const teamColors: Record<string, { primary: string; secondary: string }> = {
+export const teamColors: Record<string, { primary: string; secondary: string } | undefined> = {
   KC: { primary: '#E31837', secondary: '#FFB81C' },
   SF: { primary: '#AA0000', secondary: '#B3995D' },
   DAL: { primary: '#003594', secondary: '#041E42' },

@@ -1,24 +1,35 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
-import { useState, useRef, useEffect, useMemo } from 'react'
+import { Link, createFileRoute } from '@tanstack/react-router'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  CheckCircle2,
   AlertCircle,
-  XCircle,
+  CheckCircle2,
   GripVertical,
-  RotateCcw,
   Loader2,
+  RotateCcw,
+  Save,
+  Sparkles,
   Users,
+  XCircle,
 } from 'lucide-react'
 
 import type { PlayerTrend } from '@/hooks/usePlayerTrend'
+import type { MyTeamPlayer } from '@/data/dummy'
+import type { LineupDraft } from '@/lib/lineupDraft'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 import PlayerTrendMini from '@/components/ui/PlayerTrendMini'
 import PlayerCardModal from '@/components/PlayerCardModal'
-import { getTeamBadgeStyle, type MyTeamPlayer } from '@/data/dummy'
+import { getTeamBadgeStyle } from '@/data/dummy'
+import { useImportedTeams } from '@/hooks/useImportedTeams'
 import { useMyRoster } from '@/hooks/useMyRoster'
 import { RECENT_WEEKS, usePlayerTrends } from '@/hooks/usePlayerTrend'
 import { useAuth } from '@/context/AuthContext'
+import { saveFantasyLineup } from '@/lib/api'
+import {
+  clearLineupDraft,
+  readLineupDraft,
+  writeLineupDraft,
+} from '@/lib/lineupDraft'
 
 export const Route = createFileRoute('/my-team')({
   component: MyTeamPage,
@@ -30,7 +41,7 @@ const STARTER_SLOTS = ['QB', 'RB1', 'RB2', 'WR1', 'WR2', 'TE', 'FLEX', 'K', 'DEF
 const BENCH_SLOTS = ['BN', 'BN', 'BN', 'BN']
 const IR_SLOTS = ['IR']
 
-const slotToPositions: Record<string, string[]> = {
+const slotToPositions: Record<string, Array<string>> = {
   QB: ['QB'],
   RB1: ['RB'],
   RB2: ['RB'],
@@ -205,7 +216,7 @@ function RosterSlot({
 // ─── My Team Page ─────────────────────────────────────────────────────────────
 
 // Slot-assignment heuristic: pick the best matching starter slot for a player
-const STARTER_SLOT_ORDER: Array<{ slot: string; positions: string[] }> = [
+const STARTER_SLOT_ORDER: Array<{ slot: string; positions: Array<string> }> = [
   { slot: 'QB',   positions: ['QB'] },
   { slot: 'RB1',  positions: ['RB'] },
   { slot: 'RB2',  positions: ['RB'] },
@@ -217,37 +228,171 @@ const STARTER_SLOT_ORDER: Array<{ slot: string; positions: string[] }> = [
   { slot: 'DEF',  positions: ['DEF'] },
 ]
 
-function assignSlots(players: MyTeamPlayer[]): MyTeamPlayer[] {
+/**
+ * Picks an exact display slot (RB1 vs RB2, etc.) for each player, but — unlike
+ * a from-scratch lineup optimizer — who actually starts is decided by the
+ * server's `isStarter` flag, not by this function. The backend has no concept
+ * of "RB1" vs "RB2", only a boolean per roster row, so a label still has to be
+ * invented for display; it just can't be allowed to change who the user
+ * actually has starting; that's exactly the value `saveLineup` would read back
+ * off `roster` and write to the backend, so disagreeing with the server here
+ * would mean clicking Save silently changes the real lineup.
+ */
+function assignSlots(players: Array<MyTeamPlayer>): Array<MyTeamPlayer> {
   const usedSlots = new Set<string>()
-  const starters: MyTeamPlayer[] = []
-  const bench: MyTeamPlayer[] = []
+  const starters: Array<MyTeamPlayer> = []
+  const bench: Array<MyTeamPlayer> = []
 
-  for (const player of players) {
+  for (const player of players.filter((p) => p.isStarter)) {
     let assigned = false
     for (const { slot, positions } of STARTER_SLOT_ORDER) {
       if (!usedSlots.has(slot) && positions.includes(player.position)) {
         usedSlots.add(slot)
-        starters.push({ ...player, slot, isStarter: true })
+        starters.push({ ...player, slot })
         assigned = true
         break
       }
     }
-    if (!assigned) {
-      bench.push({ ...player, slot: 'BN', isStarter: false })
-    }
+    // A real starter who doesn't fit any open slot (stale data from a roster
+    // config change, say) is the one case this function does override — into
+    // a safe, visible bench spot rather than an exact slot it can't back up.
+    if (!assigned) bench.push({ ...player, slot: 'BN', isStarter: false })
+  }
+
+  for (const player of players.filter((p) => !p.isStarter)) {
+    bench.push({ ...player, slot: 'BN' })
   }
 
   return [...starters, ...bench]
 }
 
+// Which positions can fill each starter slot, in fill order. The exact-position
+// slots (QB, RB1/RB2, WR1/WR2, TE, K, DEF) are listed before FLEX on purpose:
+// they have no flexibility, so they must claim their best-available player
+// first — FLEX then gets the single best player left over from RB/WR/TE. That
+// ordering is what makes the greedy pick below optimal, not just a heuristic.
+const OPTIMIZE_SLOT_ORDER: Array<{ slot: string; positions: Array<string> }> = [
+  { slot: 'QB', positions: ['QB'] },
+  { slot: 'RB1', positions: ['RB'] },
+  { slot: 'RB2', positions: ['RB'] },
+  { slot: 'WR1', positions: ['WR'] },
+  { slot: 'WR2', positions: ['WR'] },
+  { slot: 'TE', positions: ['TE'] },
+  { slot: 'K', positions: ['K'] },
+  { slot: 'DEF', positions: ['DEF'] },
+  { slot: 'FLEX', positions: ['RB', 'WR', 'TE'] },
+]
+
+/**
+ * Reassigns `players` (any players available to start — i.e. not already on
+ * IR) to starter slots so total projected points is maximized, benching
+ * everyone else. Players are consumed highest-projected-first within each
+ * slot's eligible positions, which is optimal for this slot layout (see
+ * `OPTIMIZE_SLOT_ORDER`): fixed-position slots take their best player before
+ * FLEX gets a chance at it, so FLEX only ever sees genuine leftovers.
+ */
+function optimizeLineup(players: Array<MyTeamPlayer>): Array<MyTeamPlayer> {
+  const remaining = [...players].sort((a, b) => b.projectedPoints - a.projectedPoints)
+  const starters: Array<MyTeamPlayer> = []
+
+  for (const { slot, positions } of OPTIMIZE_SLOT_ORDER) {
+    const idx = remaining.findIndex((p) => positions.includes(p.position))
+    if (idx === -1) continue
+    const [player] = remaining.splice(idx, 1)
+    starters.push({ ...player, slot, isStarter: true })
+  }
+
+  const bench = remaining.map((p) => ({ ...p, slot: 'BN', isStarter: false }))
+  return [...starters, ...bench]
+}
+
+// ─── Lineup saving ────────────────────────────────────────────────────────────
+// A user's roster can span more than one fantasy team (`rosterId`), but the
+// save endpoint is per-team (`PUT /fantasy/rosters/{teamId}/lineup`, taking that
+// team's full starter set). So saving groups the current starters by team and
+// only PUTs the teams whose starter set actually changed from what was loaded —
+// one request per edited team, not one per drag or one for every team the user
+// owns.
+
+interface TeamLineup {
+  playerIds: Array<string>
+  defIds: Array<string>
+}
+
+function startersByTeam(players: Array<MyTeamPlayer>): Map<string, TeamLineup> {
+  const byTeam = new Map<string, TeamLineup>()
+  for (const p of players) {
+    if (!p.isStarter) continue
+    const lineup = byTeam.get(p.rosterId) ?? { playerIds: [], defIds: [] }
+    if (p.position === 'DEF') lineup.defIds.push(p.id)
+    else lineup.playerIds.push(p.id)
+    byTeam.set(p.rosterId, lineup)
+  }
+  return byTeam
+}
+
+function sameLineup(a: TeamLineup | undefined, b: TeamLineup | undefined): boolean {
+  const aPlayers = [...(a?.playerIds ?? [])].sort()
+  const bPlayers = [...(b?.playerIds ?? [])].sort()
+  const aDefs = [...(a?.defIds ?? [])].sort()
+  const bDefs = [...(b?.defIds ?? [])].sort()
+  return (
+    aPlayers.length === bPlayers.length &&
+    aDefs.length === bDefs.length &&
+    aPlayers.every((id, i) => id === bPlayers[i]) &&
+    aDefs.every((id, i) => id === bDefs[i])
+  )
+}
+
+/**
+ * Re-applies a saved draft's `slot`/`isStarter` onto a freshly loaded roster.
+ * A non-bench/IR slot can only be held by one player, so if the roster
+ * changed underneath the draft (a trade, a drop) and two players now claim
+ * the same starter slot, the later one benches instead of silently
+ * disappearing from `slotToPlayer`.
+ */
+function applyLineupDraft(base: Array<MyTeamPlayer>, draft: LineupDraft): Array<MyTeamPlayer> {
+  const claimedSlots = new Set<string>()
+  return base.map((p) => {
+    const entry = draft[p.id]
+    if (!entry) return p
+
+    const isUniqueSlot = entry.slot !== 'BN' && entry.slot !== 'IR'
+    if (isUniqueSlot) {
+      if (claimedSlots.has(entry.slot)) return { ...p, slot: 'BN', isStarter: false }
+      claimedSlots.add(entry.slot)
+    }
+    return { ...p, slot: entry.slot, isStarter: entry.isStarter }
+  })
+}
+
 function MyTeamPage() {
   const { user } = useAuth()
-  const { players, loading: rosterLoading } = useMyRoster()
-  const [roster, setRoster] = useState<MyTeamPlayer[]>([])
+  const { players, loading: rosterLoading, refetch } = useMyRoster()
+  const { importedTeamIds, loading: importedTeamsLoading } = useImportedTeams()
+  const [roster, setRoster] = useState<Array<MyTeamPlayer>>([])
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null)
   const [selectedPlayer, setSelectedPlayer] = useState<MyTeamPlayer | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const dragPayload = useRef<string | null>(null)
+
+  // `players` is the lineup as last loaded from (or saved to) the server; the
+  // save button only sends teams whose starter set differs from it. Imported
+  // teams are excluded even when they've changed — their league's daily sync
+  // overwrites `fantasy_rosters` wholesale, so a save here would just be
+  // clobbered (and the backend 409s it anyway).
+  const savedByTeam = useMemo(() => startersByTeam(players), [players])
+  const currentByTeam = useMemo(() => startersByTeam(roster), [roster])
+  const changedTeamIds = useMemo(() => {
+    const teamIds = new Set([...savedByTeam.keys(), ...currentByTeam.keys()])
+    return [...teamIds].filter((id) => !sameLineup(savedByTeam.get(id), currentByTeam.get(id)))
+  }, [savedByTeam, currentByTeam])
+  const lockedChangedTeamIds = changedTeamIds.filter((id) => importedTeamIds.has(id))
+  const savableChangedTeamIds = changedTeamIds.filter((id) => !importedTeamIds.has(id))
+  const isDirty = savableChangedTeamIds.length > 0
+  const canSave = isDirty && !importedTeamsLoading
 
   // One request per rostered player, shared with the card each row opens. A team
   // defense is skipped: it has no row in `nfl_players`, so there is no weekly
@@ -260,11 +405,30 @@ function MyTeamPage() {
 
   // The hook hands back an unslotted roster; slotting it is this page's job.
   // Copied into local state because drag-and-drop mutates the lineup, and a
-  // refetch (sign-in, sign-out) should reset it to the server's version.
+  // refetch (sign-in, sign-out) should reset it to the server's version — but
+  // first check for a draft of unsaved edits from before the last refresh and
+  // restore those on top, so a reload doesn't silently throw away work that
+  // was never committed with Save Lineup.
   useEffect(() => {
-    setRoster(assignSlots(players))
+    const base = assignSlots(players)
+    const draft = user?.id ? readLineupDraft(user.id) : null
+    setRoster(draft ? applyLineupDraft(base, draft) : base)
     setSelectedPlayer(null)
-  }, [players])
+  }, [players, user?.id])
+
+  // Mirrors the current lineup to localStorage while it differs from the
+  // server's version, and clears it once it doesn't — whether because of a
+  // Reset, or because Save Lineup just synced it back to matching.
+  useEffect(() => {
+    if (!user?.id) return
+    if (changedTeamIds.length > 0) {
+      const draft: LineupDraft = {}
+      for (const p of roster) draft[p.id] = { slot: p.slot, isStarter: p.isStarter }
+      writeLineupDraft(user.id, draft)
+    } else {
+      clearLineupDraft(user.id)
+    }
+  }, [roster, changedTeamIds, user?.id])
 
   // Map slot keys to players
   const slotToPlayer: Record<string, MyTeamPlayer | undefined> = {}
@@ -361,6 +525,44 @@ function MyTeamPage() {
   const resetRoster = () => {
     setRoster(assignSlots(players))
     setSelectedPlayer(null)
+    setSaveError(null)
+  }
+
+  // Recompute the highest-projected starting lineup from whoever isn't on IR,
+  // leaving IR'd players in place. Like drag-and-drop, this only updates local
+  // state — nothing reaches the backend until Save Lineup is clicked.
+  const optimizeRoster = () => {
+    setRoster((prev) => {
+      const reservedPlayers = prev.filter((p) => p.slot === 'IR')
+      const available = prev.filter((p) => p.slot !== 'IR')
+      return [...optimizeLineup(available), ...reservedPlayers]
+    })
+  }
+
+  // Commits the current lineup to the backend: one PUT per changed, savable
+  // team, batched into a single click rather than one call per drag or
+  // optimize. Imported teams are skipped even if their starters changed — see
+  // `savableChangedTeamIds` above. On success the baseline is refetched so the
+  // dirty check (and a later Reset) compares against what the server now has.
+  const saveLineup = async () => {
+    setSaving(true)
+    setSaveError(null)
+
+    const results = await Promise.all(
+      savableChangedTeamIds.map((teamId) =>
+        saveFantasyLineup(teamId, currentByTeam.get(teamId) ?? { playerIds: [], defIds: [] }),
+      ),
+    )
+
+    setSaving(false)
+
+    const failed = results.filter((r) => !r.ok)
+    if (failed.length > 0) {
+      setSaveError(failed.map((r) => r.error).join(' '))
+      return
+    }
+
+    refetch()
   }
 
   if (!user) {
@@ -398,6 +600,14 @@ function MyTeamPage() {
                   Loading roster…
                 </span>
               )}
+              {!rosterLoading && isDirty && !saving && (
+                <span className="ml-2 text-yellow-400">· Unsaved changes</span>
+              )}
+              {!rosterLoading && !saving && lockedChangedTeamIds.length > 0 && (
+                <span className="ml-2 text-gray-500">
+                  · Imported league changes can't be saved here
+                </span>
+              )}
             </p>
           </div>
           <div className="flex items-center gap-3 flex-shrink-0">
@@ -406,14 +616,37 @@ function MyTeamPage() {
               <p className="text-2xl font-black text-green-400">{totalProjected.toFixed(1)}</p>
             </div>
             <button
+              onClick={optimizeRoster}
+              disabled={roster.length === 0}
+              className="flex items-center gap-2 px-3 py-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 disabled:hover:bg-gray-800 text-gray-300 text-sm rounded-lg border border-gray-700 transition-colors"
+            >
+              <Sparkles size={14} />
+              <span className="hidden sm:block">Optimize Lineup</span>
+            </button>
+            <button
               onClick={resetRoster}
-              className="flex items-center gap-2 px-3 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm rounded-lg border border-gray-700 transition-colors"
+              disabled={saving}
+              className="flex items-center gap-2 px-3 py-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 text-gray-300 text-sm rounded-lg border border-gray-700 transition-colors"
             >
               <RotateCcw size={14} />
               <span className="hidden sm:block">Reset</span>
             </button>
+            <button
+              onClick={saveLineup}
+              disabled={!canSave || saving}
+              className="flex items-center gap-2 px-3 py-2 bg-green-600 hover:bg-green-500 disabled:opacity-50 disabled:hover:bg-green-600 text-white text-sm font-semibold rounded-lg transition-colors"
+            >
+              {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+              <span className="hidden sm:block">{saving ? 'Saving…' : 'Save Lineup'}</span>
+            </button>
           </div>
         </div>
+        {saveError && (
+          <p className="mt-2 flex items-center gap-1.5 text-sm text-red-400">
+            <AlertCircle size={13} />
+            {saveError}
+          </p>
+        )}
       </div>
 
       <div className="px-4 sm:px-6 py-6">

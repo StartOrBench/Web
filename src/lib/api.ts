@@ -460,7 +460,7 @@ export async function getPlayerById(playerId: string): Promise<NflPlayerSummary 
 }
 
 /** GET /players?name= — returns summary list (fantasy stats, no headshot) */
-export async function searchPlayersByName(name: string): Promise<NflPlayerSummary[]> {
+export async function searchPlayersByName(name: string): Promise<Array<NflPlayerSummary>> {
   try {
     const res = await fetch(
       `${BASE_URL}/players?name=${encodeURIComponent(name)}`,
@@ -474,7 +474,7 @@ export async function searchPlayersByName(name: string): Promise<NflPlayerSummar
 }
 
 /** GET /players/getAllActive — returns all active players with full data */
-export async function getAllActivePlayers(): Promise<NflPlayer[]> {
+export async function getAllActivePlayers(): Promise<Array<NflPlayer>> {
   try {
     const res = await fetch(`${BASE_URL}/players/getAllActive`)
     if (res.status === 204) return []
@@ -487,7 +487,7 @@ export async function getAllActivePlayers(): Promise<NflPlayer[]> {
 }
 
 /** GET /players/getAllActive/{position}/all — all active players for a position */
-export async function getActivePlayersByPositionAll(position: string): Promise<NflPlayer[]> {
+export async function getActivePlayersByPositionAll(position: string): Promise<Array<NflPlayer>> {
   try {
     const res = await fetch(
       `${BASE_URL}/players/getAllActive/${position.toUpperCase()}/all`,
@@ -506,7 +506,7 @@ export async function getActivePlayersByPositionPaged(
   position: string,
   page = 0,
   size = 25,
-): Promise<NflPlayer[]> {
+): Promise<Array<NflPlayer>> {
   try {
     const res = await fetch(
       `${BASE_URL}/players/getAllActive/${position.toUpperCase()}?page=${page}&size=${size}`,
@@ -535,7 +535,7 @@ export async function getTeamByKey(teamKey: string): Promise<NflTeam | null> {
 }
 
 /** GET /teams/{teamKey}/roster — player summaries with season stats for a team */
-export async function getTeamRoster(teamKey: string): Promise<NflPlayerSummary[]> {
+export async function getTeamRoster(teamKey: string): Promise<Array<NflPlayerSummary>> {
   try {
     const res = await fetch(`${BASE_URL}/teams/${teamKey.toUpperCase()}/roster`)
     if (res.status === 204) return []
@@ -551,7 +551,7 @@ export async function getTeamRoster(teamKey: string): Promise<NflPlayerSummary[]
 export async function getTeamPositionRoster(
   teamKey: string,
   position: string,
-): Promise<NflPlayerSummary[]> {
+): Promise<Array<NflPlayerSummary>> {
   try {
     const res = await fetch(
       `${BASE_URL}/teams/${teamKey.toUpperCase()}/${position.toUpperCase()}`,
@@ -568,7 +568,7 @@ export async function getTeamPositionRoster(
 // ─── Stats endpoints ──────────────────────────────────────────────────────────
 
 /** GET /stats/weekly/{week}/top_five — top 5 fantasy performers for a given week (2024 season) */
-export async function getWeeklyTopFive(week: number): Promise<NflWeeklyLeader[]> {
+export async function getWeeklyTopFive(week: number): Promise<Array<NflWeeklyLeader>> {
   try {
     const res = await fetch(`${BASE_URL}/stats/weekly/${week}/top_five`)
     if (res.status === 204) return []
@@ -729,7 +729,7 @@ export async function getFantasyTeamById(userTeamId: string): Promise<FantasyTea
 }
 
 /** GET /fantasy/teams?userId={userId} */
-export async function getFantasyTeamsByUser(userId: string): Promise<FantasyTeamInfo[]> {
+export async function getFantasyTeamsByUser(userId: string): Promise<Array<FantasyTeamInfo>> {
   try {
     const res = await apiFetch(`/fantasy/teams?userId=${userId}`)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -756,7 +756,7 @@ export async function getFantasyRosterEntryById(id: number): Promise<FantasyRost
 }
 
 /** GET /fantasy/rosters?rosterId={rosterId} — all entries for a fantasy team */
-export async function getFantasyRosterByTeam(rosterId: string): Promise<FantasyRosterEntry[]> {
+export async function getFantasyRosterByTeam(rosterId: string): Promise<Array<FantasyRosterEntry>> {
   try {
     const res = await apiFetch(`/fantasy/rosters?rosterId=${rosterId}`)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -768,7 +768,7 @@ export async function getFantasyRosterByTeam(rosterId: string): Promise<FantasyR
 }
 
 /** GET /fantasy/rosters?userId={userId} — all roster entries across all of a user's teams */
-export async function getFantasyRosterByUser(userId: string): Promise<FantasyRosterEntry[]> {
+export async function getFantasyRosterByUser(userId: string): Promise<Array<FantasyRosterEntry>> {
   try {
     const res = await apiFetch(`/fantasy/rosters?userId=${userId}`)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -776,6 +776,53 @@ export async function getFantasyRosterByUser(userId: string): Promise<FantasyRos
   } catch (err) {
     console.error('getFantasyRosterByUser error:', err)
     return []
+  }
+}
+
+/** Body for `PUT /fantasy/rosters/{teamId}/lineup` — the team's full set of starters; everyone else gets benched. */
+export interface SaveLineupRequest {
+  playerIds: Array<string>
+  defIds: Array<string>
+}
+
+export type SaveLineupResult =
+  | { ok: true }
+  | { ok: false; error: string }
+
+/**
+ * PUT /fantasy/rosters/{teamId}/lineup — replace one fantasy team's starters.
+ * Idempotent (sending the same body twice is a no-op); team owner or ADMIN
+ * only; native (SOB) leagues only — a league synced from Sleeper/ESPN 409s,
+ * since the import pipeline overwrites that roster daily anyway. Starters
+ * must fit the league's roster slots or the backend 400s.
+ */
+export async function saveFantasyLineup(
+  teamId: string,
+  request: SaveLineupRequest,
+): Promise<SaveLineupResult> {
+  try {
+    const res = await apiFetch(`/fantasy/rosters/${teamId}/lineup`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    })
+
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, error: 'Your session has expired. Please sign in again.' }
+    }
+    if (res.status === 409) {
+      return { ok: false, error: "This league's roster is synced from an import and can't be edited here." }
+    }
+    if (res.status === 400) {
+      return { ok: false, error: "That lineup doesn't fit this league's roster slots." }
+    }
+    if (!res.ok) {
+      return { ok: false, error: `Could not save the lineup (server returned ${res.status}).` }
+    }
+    return { ok: true }
+  } catch (err) {
+    console.error('saveFantasyLineup error:', err)
+    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
   }
 }
 

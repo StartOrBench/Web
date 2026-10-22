@@ -1,25 +1,24 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  Search,
-  X,
-  Loader2,
   AlertCircle,
-  ChevronUp,
   ChevronDown,
+  ChevronUp,
   ChevronsUpDown,
   Filter,
+  Loader2,
+  Search,
   ServerOff,
+  X,
 } from 'lucide-react'
 
 import type { PlayerCardSeed } from '@/hooks/usePlayerCard'
+import type { NflPlayer, NflPlayerSummary } from '@/lib/api'
 import {
-  searchPlayersByName,
   getActivePlayersByPositionAll,
-  type NflPlayer,
-  type NflPlayerSummary,
+  searchPlayersByName,
 } from '@/lib/api'
-import { getTeamBadgeStyle, dummyMyTeam } from '@/data/dummy'
+import { dummyMyTeam, getTeamBadgeStyle } from '@/data/dummy'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 import LazyPlayerTrend from '@/components/ui/LazyPlayerTrend'
@@ -69,11 +68,11 @@ function PlayersPage() {
   const [query, setQuery] = useState('')
 
   // Browse mode (position selected, no search query)
-  const [browseResults, setBrowseResults] = useState<NflPlayer[]>([])
+  const [browseResults, setBrowseResults] = useState<Array<NflPlayer>>([])
   const [browseLoading, setBrowseLoading] = useState(false)
 
   // Search mode (name query typed)
-  const [searchResults, setSearchResults] = useState<NflPlayerSummary[]>([])
+  const [searchResults, setSearchResults] = useState<Array<NflPlayerSummary>>([])
   const [searchLoading, setSearchLoading] = useState(false)
   const [searchError, setSearchError] = useState(false)
   const [hasSearched, setHasSearched] = useState(false)
@@ -170,12 +169,18 @@ function PlayersPage() {
     })
     .sort((a, b) => {
       const mul = sortDir === 'asc' ? 1 : -1
-      if (browseSortKey === 'fullName') return mul * a.fullName.localeCompare(b.fullName)
-      if (browseSortKey === 'position') return mul * a.position.localeCompare(b.position)
-      if (browseSortKey === 'teamKey') return mul * a.teamKey.localeCompare(b.teamKey)
-      if (browseSortKey === 'experience') return mul * (a.experience - b.experience)
-      if (browseSortKey === 'weight') return mul * (a.weight - b.weight)
-      return 0
+      switch (browseSortKey) {
+        case 'fullName':
+          return mul * a.fullName.localeCompare(b.fullName)
+        case 'position':
+          return mul * a.position.localeCompare(b.position)
+        case 'teamKey':
+          return mul * a.teamKey.localeCompare(b.teamKey)
+        case 'experience':
+          return mul * (a.experience - b.experience)
+        case 'weight':
+          return mul * (a.weight - b.weight)
+      }
     })
 
   // ── Filtered + sorted search results ─────────────────────────────────────────
@@ -188,27 +193,30 @@ function PlayersPage() {
     })
     .sort((a, b) => {
       const mul = sortDir === 'asc' ? 1 : -1
-      if (searchSortKey === 'name') return mul * a.name.localeCompare(b.name)
-      if (searchSortKey === 'position') return mul * a.position.localeCompare(b.position)
-      if (searchSortKey === 'avgFantasyPoints')
-        return mul * ((a.avgFantasyPoints ?? 0) - (b.avgFantasyPoints ?? 0))
-      if (searchSortKey === 'projectedPoints')
-        return mul * ((a.projectedPoints ?? 0) - (b.projectedPoints ?? 0))
-      return 0
+      switch (searchSortKey) {
+        case 'name':
+          return mul * a.name.localeCompare(b.name)
+        case 'position':
+          return mul * a.position.localeCompare(b.position)
+        case 'avgFantasyPoints':
+          return mul * ((a.avgFantasyPoints ?? 0) - (b.avgFantasyPoints ?? 0))
+        case 'projectedPoints':
+          return mul * ((a.projectedPoints ?? 0) - (b.projectedPoints ?? 0))
+      }
     })
 
   // ── Sort button component ─────────────────────────────────────────────────────
-  function SortBtn<K extends string>({
+  function SortBtn<TKey extends string>({
     col,
     activeKey,
     dir,
     onSort,
     children,
   }: {
-    col: K
-    activeKey: K
+    col: TKey
+    activeKey: TKey
     dir: SortDir
-    onSort: (k: K) => void
+    onSort: (k: TKey) => void
     children: React.ReactNode
   }) {
     const isActive = col === activeKey
@@ -327,7 +335,7 @@ function PlayersPage() {
               <div className="flex items-center gap-2">
                 <span className="text-xs text-gray-500 flex-shrink-0">Availability</span>
                 <div className="flex rounded-lg overflow-hidden border border-gray-600">
-                  {(['all', 'available', 'rostered'] as AvailFilter[]).map((opt) => (
+                  {(['all', 'available', 'rostered'] as Array<AvailFilter>).map((opt) => (
                     <button
                       key={opt}
                       onClick={() => setAvailFilter(opt)}

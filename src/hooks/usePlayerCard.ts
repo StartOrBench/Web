@@ -273,9 +273,14 @@ export function usePlayerCard(
         teamKey ? getTeam(teamKey) : Promise.resolve(null),
         getPlayerSeasonStats(playerId, thisSeason),
       ])
+      // TS doesn't re-widen `cancelled` across repeated `await`s in the same
+      // function, so it wrongly sees these as dead — but the cleanup below can
+      // still flip it between awaits.
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
       if (cancelled) return
 
       const stats = current ?? (await getPlayerSeasonStats(playerId, thisSeason - 1))
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- see comment above
       if (cancelled) return
 
       const { firstName, lastName } = splitName(fullName)

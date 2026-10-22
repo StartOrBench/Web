@@ -1,37 +1,38 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { ResponsiveGridLayout, useContainerWidth } from 'react-grid-layout'
-import { useState, useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
-  Trophy,
-  TrendingUp,
-  Users,
-  Zap,
-  ArrowRight,
-  CheckCircle2,
-  AlertCircle,
-  XCircle,
-  Star,
-  BarChart2,
   Activity,
-  RefreshCw,
-  Plus,
-  Minus,
+  AlertCircle,
   ArrowLeftRight,
+  ArrowRight,
+  BarChart2,
+  CheckCircle2,
+  Minus,
+  Plus,
+  RefreshCw,
+  Star,
+  TrendingUp,
+  Trophy,
+  Users,
+  XCircle,
+  Zap,
 } from 'lucide-react'
 
 import 'react-grid-layout/css/styles.css'
 import 'react-resizable/css/styles.css'
 
+import type { TopPerformer } from '@/data/dummy'
 import StatCard from '@/components/ui/StatCard'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 import {
-  dummyStandings,
   dummyMatchups,
-  dummyTransactions,
+  dummyNews,
+  dummyStandings,
   dummyTopPerformers,
+  dummyTransactions,
   getTeamBadgeStyle,
-  type TopPerformer,
 } from '@/data/dummy'
 import { getWeeklyTopFive } from '@/lib/api'
 import { useMyRoster } from '@/hooks/useMyRoster'
@@ -99,15 +100,15 @@ function StatsWidget() {
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 h-full">
       <StatCard
         label="Record"
-        value={user ? `${dummyStandings[1]!.wins}-${dummyStandings[1]!.losses}` : '0-0'}
+        value={user ? `${dummyStandings[1].wins}-${dummyStandings[1].losses}` : '0-0'}
         subValue="Season record"
         icon={Trophy}
         iconColor="text-yellow-400"
       />
       <StatCard
         label="Points For"
-        value={user ? dummyStandings[1]!.pointsFor.toFixed(1) : '0.0'}
-        subValue={user ? `Rank #${dummyStandings[1]!.rank} in league` : 'No league'}
+        value={user ? dummyStandings[1].pointsFor.toFixed(1) : '0.0'}
+        subValue={user ? `Rank #${dummyStandings[1].rank} in league` : 'No league'}
         icon={TrendingUp}
         iconColor="text-green-400"
         trend="up"
@@ -121,7 +122,7 @@ function StatsWidget() {
       />
       <StatCard
         label="League Rank"
-        value={user ? `#${dummyStandings[1]!.rank}` : '#0'}
+        value={user ? `#${dummyStandings[1].rank}` : '#0'}
         subValue={user ? `of ${dummyStandings.length} teams` : 'No league'}
         icon={Users}
         iconColor="text-purple-400"
@@ -134,7 +135,7 @@ function StatsWidget() {
 
 function MatchupWidget() {
   const week = useNflWeek()
-  const matchup = dummyMatchups[0]!
+  const matchup = dummyMatchups[0]
   const diff = matchup.homeScore - matchup.awayScore
   const isWinning = diff > 0
 
@@ -261,7 +262,7 @@ function StandingsWidget() {
 
 function TopPerformersWidget() {
   const currentWeek = useNflWeek()
-  const [performers, setPerformers] = useState<TopPerformer[]>(dummyTopPerformers)
+  const [performers, setPerformers] = useState<Array<TopPerformer>>(dummyTopPerformers)
   const [week, setWeek] = useState(currentWeek)
   const [loading, setLoading] = useState(false)
   // The live week lands a tick after the calendar estimate, so the widget has to
@@ -482,16 +483,14 @@ function TransactionsWidget() {
   )
 }
 
-// ─── Widget: News Feed ────────────────────────────────────────────────────────
-
-import { dummyNews } from '@/data/dummy'
-
 const categoryColors = {
   injury: 'text-red-400 bg-red-400/10',
   trade: 'text-blue-400 bg-blue-400/10',
   analysis: 'text-purple-400 bg-purple-400/10',
   waiver: 'text-green-400 bg-green-400/10',
 }
+
+// ─── Widget: News Feed ────────────────────────────────────────────────────────
 
 function NewsFeedWidget() {
   return (

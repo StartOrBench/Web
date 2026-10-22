@@ -23,6 +23,7 @@ function toPlayer(
     const abbr = entry.teamAbbr ?? ''
     return {
       id: entry.defId,
+      rosterId: entry.rosterId,
       name: abbr ? `${abbr} Defense` : 'Team Defense',
       position: 'DEF',
       teamKey: abbr,
@@ -45,6 +46,7 @@ function toPlayer(
 
   return {
     id: entry.playerId ?? String(entry.id),
+    rosterId: entry.rosterId,
     name: summary.name,
     position: summary.position,
     teamKey: full?.teamKey ?? '',
@@ -63,6 +65,8 @@ function toPlayer(
 export interface MyRoster {
   players: Array<MyTeamPlayer>
   loading: boolean
+  /** Re-runs the fetch against the current user — call after a lineup save so the baseline reflects what was just written. */
+  refetch: () => void
 }
 
 /**
@@ -80,6 +84,7 @@ export function useMyRoster(): MyRoster {
   const userId = user?.id
   const [players, setPlayers] = useState<Array<MyTeamPlayer>>([])
   const [loading, setLoading] = useState(false)
+  const [reloadToken, setReloadToken] = useState(0)
 
   useEffect(() => {
     if (!userId) {
@@ -110,6 +115,10 @@ export function useMyRoster(): MyRoster {
         ),
         getActivePlayerDirectory(),
       ])
+      // TS doesn't re-widen `cancelled` across repeated `await`s in the same
+      // function, so it wrongly sees this as dead — but the cleanup below can
+      // still flip it between awaits.
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
       if (cancelled) return
 
       const mapped = entries
@@ -123,6 +132,7 @@ export function useMyRoster(): MyRoster {
           keys.map(async (key) => [key, await getTeamName(key)] as const),
         ),
       )
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- see comment above
       if (cancelled) return
 
       setPlayers(
@@ -142,7 +152,9 @@ export function useMyRoster(): MyRoster {
     return () => {
       cancelled = true
     }
-  }, [userId])
+  }, [userId, reloadToken])
 
-  return { players, loading }
+  const refetch = () => setReloadToken((t) => t + 1)
+
+  return { players, loading, refetch }
 }
