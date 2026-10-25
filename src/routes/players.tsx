@@ -18,9 +18,10 @@ import {
   getActivePlayersByPositionAll,
   searchPlayersByName,
 } from '@/lib/api'
-import { dummyMyTeam, getTeamBadgeStyle } from '@/data/dummy'
+import { dummyMyTeam } from '@/data/dummy'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
+import TeamBadge from '@/components/ui/TeamBadge'
 import LazyPlayerTrend from '@/components/ui/LazyPlayerTrend'
 import PlayerCardModal from '@/components/PlayerCardModal'
 
@@ -630,9 +631,7 @@ function PlayersPage() {
                             <PositionBadge position={player.position} />
                           </td>
                           <td className="px-4 py-3">
-                            <span className="text-xs font-semibold font-mono px-1.5 py-0.5 rounded" style={getTeamBadgeStyle(player.teamKey)}>
-                              {player.teamKey}
-                            </span>
+                            <TeamBadge teamKey={player.teamKey} />
                           </td>
                           <td className="px-4 py-3 hidden sm:table-cell">
                             <span

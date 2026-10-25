@@ -2,14 +2,12 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
-  CheckCircle2,
   GripVertical,
   Loader2,
   RotateCcw,
   Save,
   Sparkles,
   Users,
-  XCircle,
 } from 'lucide-react'
 
 import type { PlayerTrend } from '@/hooks/usePlayerTrend'
@@ -18,9 +16,10 @@ import type { LineupDraft } from '@/lib/lineupDraft'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 import PlayerTrendMini from '@/components/ui/PlayerTrendMini'
+import TeamBadge from '@/components/ui/TeamBadge'
 import PlayerCardModal from '@/components/PlayerCardModal'
 import TeamSwitcher from '@/components/TeamSwitcher'
-import { getTeamBadgeStyle } from '@/data/dummy'
+import { statusConfig } from '@/lib/playerStatus'
 import { useTeamRoster } from '@/hooks/useTeamRoster'
 import { RECENT_WEEKS, usePlayerTrends } from '@/hooks/usePlayerTrend'
 import { useAuth } from '@/context/AuthContext'
@@ -59,15 +58,6 @@ const slotToPositions: Record<string, Array<string>> = {
 function canFit(playerPosition: string, slot: string): boolean {
   const allowed = slotToPositions[slot] ?? []
   return allowed.includes(playerPosition)
-}
-
-// ─── Status indicators ────────────────────────────────────────────────────────
-
-const statusConfig = {
-  active: { icon: CheckCircle2, color: 'text-green-400', label: 'Active' },
-  questionable: { icon: AlertCircle, color: 'text-yellow-400', label: 'Questionable' },
-  out: { icon: XCircle, color: 'text-red-400', label: 'Out' },
-  bye: { icon: XCircle, color: 'text-gray-500', label: 'Bye Week' },
 }
 
 // ─── Player Card ──────────────────────────────────────────────────────────────
@@ -113,9 +103,7 @@ function PlayerCard({
         <p className="text-sm font-semibold text-white truncate">{player.name}</p>
         <div className="flex items-center gap-1.5 mt-0.5">
           <PositionBadge position={player.position} />
-          <span className="text-xs font-semibold px-1.5 py-0.5 rounded" style={getTeamBadgeStyle(player.teamKey)}>
-                {player.teamKey}
-              </span>
+          <TeamBadge teamKey={player.teamKey} />
         </div>
       </div>
       <PlayerTrendMini trend={trend} loading={trendLoading} />
