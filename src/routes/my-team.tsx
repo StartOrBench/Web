@@ -19,11 +19,12 @@ import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 import PlayerTrendMini from '@/components/ui/PlayerTrendMini'
 import PlayerCardModal from '@/components/PlayerCardModal'
+import TeamSwitcher from '@/components/TeamSwitcher'
 import { getTeamBadgeStyle } from '@/data/dummy'
-import { useImportedTeams } from '@/hooks/useImportedTeams'
-import { useMyRoster } from '@/hooks/useMyRoster'
+import { useTeamRoster } from '@/hooks/useTeamRoster'
 import { RECENT_WEEKS, usePlayerTrends } from '@/hooks/usePlayerTrend'
 import { useAuth } from '@/context/AuthContext'
+import { useCurrentTeam } from '@/context/TeamContext'
 import { saveFantasyLineup } from '@/lib/api'
 import {
   clearLineupDraft,
@@ -368,8 +369,8 @@ function applyLineupDraft(base: Array<MyTeamPlayer>, draft: LineupDraft): Array<
 
 function MyTeamPage() {
   const { user } = useAuth()
-  const { players, loading: rosterLoading, refetch } = useMyRoster()
-  const { importedTeamIds, loading: importedTeamsLoading } = useImportedTeams()
+  const { teams, loading: teamsLoading, currentTeam, currentTeamId } = useCurrentTeam()
+  const { players, loading: rosterLoading, refetch } = useTeamRoster(currentTeamId)
   const [roster, setRoster] = useState<Array<MyTeamPlayer>>([])
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null)
@@ -378,21 +379,22 @@ function MyTeamPage() {
   const [saveError, setSaveError] = useState<string | null>(null)
   const dragPayload = useRef<string | null>(null)
 
-  // `players` is the lineup as last loaded from (or saved to) the server; the
-  // save button only sends teams whose starter set differs from it. Imported
-  // teams are excluded even when they've changed — their league's daily sync
-  // overwrites `fantasy_rosters` wholesale, so a save here would just be
-  // clobbered (and the backend 409s it anyway).
+  // `players` is the lineup as last loaded from (or saved to) the server for
+  // the currently selected team; the save button only sends it if the
+  // starter set differs from that baseline. An imported team is never
+  // savable — its league's daily sync overwrites `fantasy_rosters` wholesale,
+  // so a save here would just be clobbered (and the backend 409s it anyway).
   const savedByTeam = useMemo(() => startersByTeam(players), [players])
   const currentByTeam = useMemo(() => startersByTeam(roster), [roster])
   const changedTeamIds = useMemo(() => {
     const teamIds = new Set([...savedByTeam.keys(), ...currentByTeam.keys()])
     return [...teamIds].filter((id) => !sameLineup(savedByTeam.get(id), currentByTeam.get(id)))
   }, [savedByTeam, currentByTeam])
-  const lockedChangedTeamIds = changedTeamIds.filter((id) => importedTeamIds.has(id))
-  const savableChangedTeamIds = changedTeamIds.filter((id) => !importedTeamIds.has(id))
+  const isImported = currentTeam?.isImported ?? false
+  const lockedChangedTeamIds = isImported ? changedTeamIds : []
+  const savableChangedTeamIds = isImported ? [] : changedTeamIds
   const isDirty = savableChangedTeamIds.length > 0
-  const canSave = isDirty && !importedTeamsLoading
+  const canSave = isDirty && !teamsLoading
 
   // One request per rostered player, shared with the card each row opens. A team
   // defense is skipped: it has no row in `nfl_players`, so there is no weekly
@@ -405,30 +407,32 @@ function MyTeamPage() {
 
   // The hook hands back an unslotted roster; slotting it is this page's job.
   // Copied into local state because drag-and-drop mutates the lineup, and a
-  // refetch (sign-in, sign-out) should reset it to the server's version — but
-  // first check for a draft of unsaved edits from before the last refresh and
-  // restore those on top, so a reload doesn't silently throw away work that
-  // was never committed with Save Lineup.
+  // refetch (sign-in, sign-out, team switch) should reset it to the server's
+  // version — but first check for a draft of unsaved edits from before the
+  // last refresh and restore those on top, so a reload doesn't silently
+  // throw away work that was never committed with Save Lineup. The draft is
+  // scoped per team, so switching teams never applies one team's edits onto
+  // another's roster.
   useEffect(() => {
     const base = assignSlots(players)
-    const draft = user?.id ? readLineupDraft(user.id) : null
+    const draft = user?.id && currentTeamId ? readLineupDraft(user.id, currentTeamId) : null
     setRoster(draft ? applyLineupDraft(base, draft) : base)
     setSelectedPlayer(null)
-  }, [players, user?.id])
+  }, [players, user?.id, currentTeamId])
 
   // Mirrors the current lineup to localStorage while it differs from the
   // server's version, and clears it once it doesn't — whether because of a
   // Reset, or because Save Lineup just synced it back to matching.
   useEffect(() => {
-    if (!user?.id) return
+    if (!user?.id || !currentTeamId) return
     if (changedTeamIds.length > 0) {
       const draft: LineupDraft = {}
       for (const p of roster) draft[p.id] = { slot: p.slot, isStarter: p.isStarter }
-      writeLineupDraft(user.id, draft)
+      writeLineupDraft(user.id, currentTeamId, draft)
     } else {
-      clearLineupDraft(user.id)
+      clearLineupDraft(user.id, currentTeamId)
     }
-  }, [roster, changedTeamIds, user?.id])
+  }, [roster, changedTeamIds, user?.id, currentTeamId])
 
   // Map slot keys to players
   const slotToPlayer: Record<string, MyTeamPlayer | undefined> = {}
@@ -585,25 +589,56 @@ function MyTeamPage() {
     )
   }
 
+  if (!teamsLoading && teams.length === 0) {
+    return (
+      <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center text-center px-4">
+        <div className="w-20 h-20 rounded-full bg-gray-800 flex items-center justify-center mb-4">
+          <Users size={32} className="text-gray-600" />
+        </div>
+        <h2 className="text-xl font-bold text-white mb-2">No fantasy teams yet</h2>
+        <p className="text-sm text-gray-400 max-w-sm mb-6">
+          Create a league or import one from Sleeper or ESPN to see a roster here.
+        </p>
+        <div className="flex items-center gap-3">
+          <Link
+            to="/create-league"
+            className="px-5 py-2.5 bg-green-600 hover:bg-green-500 text-white font-semibold rounded-lg transition-colors"
+          >
+            New League
+          </Link>
+          <Link
+            to="/import-league"
+            className="px-5 py-2.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold rounded-lg transition-colors"
+          >
+            Import League
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-gray-950">
       {/* Page header */}
       <div className="bg-gray-900 border-b border-gray-700 px-4 sm:px-6 py-4">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-black text-white">My Team</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-2xl font-black text-white">My Team</h1>
+              <TeamSwitcher />
+            </div>
             <p className="text-sm text-gray-400 mt-0.5">
               My Team · Drag players to swap positions
-              {rosterLoading && (
+              {(rosterLoading || teamsLoading) && (
                 <span className="ml-2 inline-flex items-center gap-1 text-gray-500">
                   <Loader2 size={12} className="animate-spin" />
                   Loading roster…
                 </span>
               )}
-              {!rosterLoading && isDirty && !saving && (
+              {!rosterLoading && !teamsLoading && isDirty && !saving && (
                 <span className="ml-2 text-yellow-400">· Unsaved changes</span>
               )}
-              {!rosterLoading && !saving && lockedChangedTeamIds.length > 0 && (
+              {!rosterLoading && !teamsLoading && !saving && lockedChangedTeamIds.length > 0 && (
                 <span className="ml-2 text-gray-500">
                   · Imported league changes can't be saved here
                 </span>

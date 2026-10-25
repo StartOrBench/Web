@@ -35,9 +35,10 @@ import {
   getTeamBadgeStyle,
 } from '@/data/dummy'
 import { getWeeklyTopFive } from '@/lib/api'
-import { useMyRoster } from '@/hooks/useMyRoster'
+import { useTeamRoster } from '@/hooks/useTeamRoster'
 import { useNflWeek } from '@/hooks/useNflWeek'
 import { useAuth } from '@/context/AuthContext'
+import { useCurrentTeam } from '@/context/TeamContext'
 
 export const Route = createFileRoute('/')({
   component: Dashboard,
@@ -359,7 +360,8 @@ const statusConfig = {
 
 function MyLineupWidget() {
   const { user } = useAuth()
-  const { players, loading } = useMyRoster()
+  const { currentTeamId } = useCurrentTeam()
+  const { players, loading } = useTeamRoster(currentTeamId)
 
   // The widget only shows who's starting, per the flag on the roster row.
   // (My Team re-derives slots by position instead — see `assignSlots` there.)

@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react'
 
 import type { MyTeamPlayer } from '@/data/dummy'
 import type { FantasyRosterEntry, NflPlayer, NflPlayerSummary } from '@/lib/api'
-import { useAuth } from '@/context/AuthContext'
 import {
   getActivePlayerDirectory,
-  getFantasyRosterByUser,
+  getFantasyRosterByTeam,
   getPlayerById,
   getTeamName,
 } from '@/lib/api'
@@ -62,46 +61,45 @@ function toPlayer(
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
-export interface MyRoster {
+export interface TeamRoster {
   players: Array<MyTeamPlayer>
   loading: boolean
-  /** Re-runs the fetch against the current user — call after a lineup save so the baseline reflects what was just written. */
+  /** Re-runs the fetch against the current team — call after a lineup save so the baseline reflects what was just written. */
   refetch: () => void
 }
 
 /**
- * The signed-in user's roster, assembled from three endpoints:
- * `/fantasy/rosters?userId=` for the rows, `/players/{id}` for each player's
- * stats, and the cached active-player directory for team key and headshot.
+ * One fantasy team's roster, assembled from three endpoints:
+ * `/fantasy/rosters?rosterId=` for the rows, `/players/{id}` for each
+ * player's stats, and the cached active-player directory for team key and
+ * headshot.
  *
- * Both the My Team page and the home-page lineup widget need exactly this, so
- * it lives here instead of being duplicated (and drifting) in each route.
- * Players come back unslotted (`slot: 'BN'`) — deciding who starts is the
- * caller's job.
+ * Both the My Team page and the home-page lineup widget need exactly this
+ * for whichever team is currently selected, so it lives here instead of
+ * being duplicated (and drifting) in each route. Players come back
+ * unslotted (`slot: 'BN'`) — deciding who starts is the caller's job.
  */
-export function useMyRoster(): MyRoster {
-  const { user } = useAuth()
-  const userId = user?.id
+export function useTeamRoster(teamId: string | null): TeamRoster {
   const [players, setPlayers] = useState<Array<MyTeamPlayer>>([])
   const [loading, setLoading] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
 
   useEffect(() => {
-    if (!userId) {
-      // Signing out has to clear the previous user's roster, not leave it on
-      // screen behind the logged-out view.
+    if (!teamId) {
+      // Switching teams (or signing out) has to clear the previous team's
+      // roster, not leave it on screen behind the new selection.
       setPlayers([])
       setLoading(false)
       return
     }
 
-    // Keyed on `userId`, so logging in while already on the page refetches
-    // rather than leaving the roster empty until the next navigation.
+    // Keyed on `teamId`, so switching teams while already on the page
+    // refetches rather than leaving the previous team's roster in place.
     let cancelled = false
     setLoading(true)
 
     const load = async () => {
-      const entries = await getFantasyRosterByUser(userId)
+      const entries = await getFantasyRosterByTeam(teamId)
       if (cancelled || entries.length === 0) {
         if (!cancelled) setPlayers([])
         return
@@ -152,7 +150,7 @@ export function useMyRoster(): MyRoster {
     return () => {
       cancelled = true
     }
-  }, [userId, reloadToken])
+  }, [teamId, reloadToken])
 
   const refetch = () => setReloadToken((t) => t + 1)
 
