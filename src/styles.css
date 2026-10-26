@@ -169,3 +169,18 @@ code {
 .react-grid-item:hover .react-resizable-handle {
   opacity: 1;
 }
+
+/* LiveTickerBanner's seamless horizontal scroll: the game list is rendered
+   twice back-to-back, and translating by exactly -50% loops without a jump
+   since the second copy lines up where the first started. */
+@keyframes ticker-scroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+.animate-ticker {
+  animation: ticker-scroll 30s linear infinite;
+}

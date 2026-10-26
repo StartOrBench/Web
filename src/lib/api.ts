@@ -258,6 +258,43 @@ export interface NflWeeklyPoints {
   fantasyPointsPpr: number | null
 }
 
+// ─── Live Ticker ──────────────────────────────────────────────────────────────
+
+/**
+ * One NFL game's live scoreboard state (`nfl_scoreboard`, kept fresh by the
+ * live-stats pipeline on game days — see LIVE_TICKER_DESIGN.md). Field names
+ * mirror the Java `NflScoresDto`'s JSON keys exactly.
+ */
+export interface LiveGame {
+  gameid: number
+  season: number
+  week: number
+  game_datetime: string
+  game_state: 'pre' | 'in' | 'post'
+  game_status: string
+  period: number
+  gameclock: string
+  home_team: string
+  home_score: number
+  away_team: string
+  away_score: number
+}
+
+/** A player's live fantasy point total for one week (`NflPlayerLivePointsDto`). */
+export interface NflPlayerLivePoints {
+  playerId: string
+  fantasyPointsPpr: number | null
+}
+
+/**
+ * A defense's live fantasy D/ST line for one week (`NflDefenseFantasyStatsDto`)
+ * — only the fields the ticker needs; the full line has more (see `/defenses`).
+ */
+export interface NflDefenseFantasyStats {
+  teamAbbr: string
+  fantasyPointsPpr: number | null
+}
+
 // ─── Season Stats ─────────────────────────────────────────────────────────────
 
 /**
@@ -620,6 +657,47 @@ export async function getPlayerPointsTrend(playerId: string): Promise<Array<NflW
     return res.json()
   } catch (err) {
     console.error('getPlayerPointsTrend error:', err)
+    return []
+  }
+}
+
+// ─── Live Ticker endpoints ────────────────────────────────────────────────────
+
+/** GET /nfl/scoreboard/today — today's games, plus any still in progress. */
+export async function getLiveGamesToday(): Promise<Array<LiveGame>> {
+  try {
+    const res = await apiFetch('/nfl/scoreboard/today')
+    if (res.status === 204) return []
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getLiveGamesToday error:', err)
+    return []
+  }
+}
+
+/** GET /stats/weekly/{season}/{week}/live-points — every player's live fantasy point total that week. */
+export async function getLivePlayerPoints(season: number, week: number): Promise<Array<NflPlayerLivePoints>> {
+  try {
+    const res = await apiFetch(`/stats/weekly/${season}/${week}/live-points`)
+    if (res.status === 204) return []
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getLivePlayerPoints error:', err)
+    return []
+  }
+}
+
+/** GET /defenses/fantasy/{season}/{week} — every defense's live fantasy D/ST line that week. */
+export async function getLiveDefensePoints(season: number, week: number): Promise<Array<NflDefenseFantasyStats>> {
+  try {
+    const res = await apiFetch(`/defenses/fantasy/${season}/${week}`)
+    if (res.status === 204) return []
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getLiveDefensePoints error:', err)
     return []
   }
 }

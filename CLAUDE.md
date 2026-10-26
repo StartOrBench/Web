@@ -72,9 +72,13 @@ adding a feature, prefer the real endpoint if it exists; the backend contract is
 
 ## In-flight / not-yet-built (gotchas)
 
-- **`LIVE_TICKER_DESIGN.md`** (repo root) is a **spec, not implemented**. The files it references —
-  `src/lib/useLiveGames.ts`, `src/lib/useRosterTeams.ts`, `src/components/LiveTickerBanner.tsx` — do
-  **not exist yet**. The design chose **SSE over WebSocket**.
+- **`LIVE_TICKER_DESIGN.md`** (repo root) is the design for the live score ticker — all three phases
+  are implemented (the three Spring GET endpoints, `src/lib/useLiveGames.ts`,
+  `src/lib/useLiveFantasyPoints.ts`, `src/components/LiveTickerBanner.tsx` mounted in `__root.tsx`):
+  scores/clock, gated on login, plus a starred highlight + live "Your: X.X pts" sum for the
+  currently-selected team's **starters** on `useCurrentTeam()`. The design uses plain polling, not
+  SSE/WebSocket — see the doc's "Why polling" section for why. **Not yet verified in a real
+  browser** — confirm visually before merging `feat/live-ticker`.
 - **Tests:** Vitest + React Testing Library (`jsdom`) are installed but there are **zero test files**
   and no vitest config block in `vite.config.ts`. Add a `test` config + setup file before writing the
   first test.
