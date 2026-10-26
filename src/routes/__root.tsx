@@ -2,6 +2,7 @@ import { Outlet, createRootRoute, useNavigate, useRouterState } from '@tanstack/
 import { useEffect } from 'react'
 
 import Header from '../components/Header'
+import LiveTickerBanner from '../components/LiveTickerBanner'
 import { useAuth } from '@/context/AuthContext'
 import { isProfileSetupDismissed, needsProfileSetup } from '@/lib/auth'
 
@@ -24,7 +25,12 @@ function RootLayout() {
 
   return (
     <>
-      {!CHROMELESS_ROUTES.includes(pathname) && <Header />}
+      {!CHROMELESS_ROUTES.includes(pathname) && (
+        <>
+          <Header />
+          <LiveTickerBanner />
+        </>
+      )}
       <Outlet />
     </>
   )
