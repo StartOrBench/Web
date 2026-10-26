@@ -242,8 +242,10 @@ sum of playerLivePoints.get(id) for each id in rosterPlayerIds
 - Mount in `__root.tsx`
 - **Checkpoint:** banner scrolls with live data on a game day; updates roughly every 20-30s
 
-### Phase 3 — Roster highlights + live points
+### Phase 3 — Roster highlights + live points ✅ done
 - `useLiveFantasyPoints` hook
 - Wire `useCurrentTeam()` + `getFantasyRosterByTeam()` into the banner
-- Highlight logic + "Your pts" sum (players + defense, per the two-map approach above)
+- Highlight logic + "Your pts" sum (players + defense, per the two-map approach above) — **starters only**,
+  since a benched player isn't scoring for the team right now
 - **Checkpoint:** logged-in user with a selected team sees a gold border on games with their players/defense, and a live point total that updates on the poll interval
+- **Not yet verified in a real browser** — code compiles and type-checks but hasn't been visually confirmed; do that before merging
