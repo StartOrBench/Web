@@ -412,6 +412,17 @@ export function getTeamBadgeStyle(teamKey: string): { color: string; backgroundC
   }
 }
 
+// ESPN's logo CDN slugs match our team keys lowercased, except Washington.
+const ESPN_LOGO_SLUGS: Record<string, string> = {
+  WAS: 'wsh',
+}
+
+/** Public ESPN team-logo URL for a team key (e.g. "KC" -> kc.png, "WAS" -> wsh.png). */
+export function getTeamLogoUrl(teamKey: string): string {
+  const slug = ESPN_LOGO_SLUGS[teamKey] ?? teamKey.toLowerCase()
+  return `https://a.espncdn.com/i/teamlogos/nfl/500/${slug}.png`
+}
+
 export const teamColors: Record<string, { primary: string; secondary: string } | undefined> = {
   KC: { primary: '#E31837', secondary: '#FFB81C' },
   SF: { primary: '#AA0000', secondary: '#B3995D' },

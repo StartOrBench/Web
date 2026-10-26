@@ -7,6 +7,7 @@ import { GoogleOAuthProvider } from '@react-oauth/google'
 import { routeTree } from './routeTree.gen'
 
 import { AuthProvider } from './context/AuthContext'
+import { TeamProvider } from './context/TeamContext'
 
 import './styles.css'
 import reportWebVitals from './reportWebVitals.ts'
@@ -38,7 +39,9 @@ if (rootElement && !rootElement.innerHTML) {
     <StrictMode>
       <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
         <AuthProvider>
-          <RouterProvider router={router} />
+          <TeamProvider>
+            <RouterProvider router={router} />
+          </TeamProvider>
         </AuthProvider>
       </GoogleOAuthProvider>
     </StrictMode>,

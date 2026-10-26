@@ -16,6 +16,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { displayName } from '@/lib/auth'
+import TeamSwitcher from '@/components/TeamSwitcher'
 
 interface NavLink {
   to: string
@@ -93,6 +94,7 @@ export default function Header() {
         <div className="ml-auto flex items-center gap-3">
           {user ? (
             <>
+              <TeamSwitcher />
               <Link
                 to="/import-league"
                 title="Import a league from Sleeper or ESPN"
@@ -211,7 +213,8 @@ export default function Header() {
           </Link>
         </nav>
 
-        <div className="p-4 border-t border-gray-700">
+        <div className="p-4 border-t border-gray-700 space-y-2">
+          {user && <TeamSwitcher className="w-full" />}
           {user ? (
             <div className="flex items-center gap-3 p-3 rounded-lg bg-gray-800">
               <Link

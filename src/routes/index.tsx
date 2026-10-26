@@ -3,11 +3,9 @@ import { ResponsiveGridLayout, useContainerWidth } from 'react-grid-layout'
 import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
-  AlertCircle,
   ArrowLeftRight,
   ArrowRight,
   BarChart2,
-  CheckCircle2,
   Minus,
   Plus,
   RefreshCw,
@@ -15,7 +13,6 @@ import {
   TrendingUp,
   Trophy,
   Users,
-  XCircle,
   Zap,
 } from 'lucide-react'
 
@@ -26,51 +23,55 @@ import type { TopPerformer } from '@/data/dummy'
 import StatCard from '@/components/ui/StatCard'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
+import TeamBadge from '@/components/ui/TeamBadge'
 import {
   dummyMatchups,
   dummyNews,
   dummyStandings,
   dummyTopPerformers,
   dummyTransactions,
-  getTeamBadgeStyle,
 } from '@/data/dummy'
+import { statusConfig } from '@/lib/playerStatus'
 import { getWeeklyTopFive } from '@/lib/api'
-import { useMyRoster } from '@/hooks/useMyRoster'
+import { useTeamRoster } from '@/hooks/useTeamRoster'
 import { useNflWeek } from '@/hooks/useNflWeek'
 import { useAuth } from '@/context/AuthContext'
+import { useCurrentTeam } from '@/context/TeamContext'
 
 export const Route = createFileRoute('/')({
   component: Dashboard,
 })
 
 
+// minW floors keep a widget from being squeezed down to an unreadable sliver —
+// each value is roughly the narrowest width its heading + content still fit at.
 const DEFAULT_LAYOUTS = {
   lg: [
-    { i: 'stats', x: 0, y: 0, w: 12, h: 3, minH: 3, maxH: 3 },
-    { i: 'matchup', x: 0, y: 3, w: 4, h: 6, minH: 5 },
-    { i: 'standings', x: 4, y: 3, w: 5, h: 6, minH: 5 },
-    { i: 'top-performers', x: 9, y: 3, w: 3, h: 6, minH: 5 },
-    { i: 'my-lineup', x: 0, y: 9, w: 6, h: 8, minH: 6 },
-    { i: 'transactions', x: 6, y: 9, w: 3, h: 8, minH: 5 },
-    { i: 'news-feed', x: 9, y: 9, w: 3, h: 8, minH: 5 },
+    { i: 'stats', x: 0, y: 0, w: 12, h: 3, minH: 3, maxH: 3, minW: 6 },
+    { i: 'matchup', x: 0, y: 3, w: 4, h: 6, minH: 5, minW: 3 },
+    { i: 'standings', x: 4, y: 3, w: 5, h: 6, minH: 5, minW: 3 },
+    { i: 'top-performers', x: 9, y: 3, w: 3, h: 6, minH: 5, minW: 2 },
+    { i: 'my-lineup', x: 0, y: 9, w: 6, h: 8, minH: 6, minW: 3 },
+    { i: 'transactions', x: 6, y: 9, w: 3, h: 8, minH: 5, minW: 2 },
+    { i: 'news-feed', x: 9, y: 9, w: 3, h: 8, minH: 5, minW: 2 },
   ],
   md: [
-    { i: 'stats', x: 0, y: 0, w: 10, h: 3, minH: 3 },
-    { i: 'matchup', x: 0, y: 3, w: 5, h: 6 },
-    { i: 'standings', x: 5, y: 3, w: 5, h: 6 },
-    { i: 'top-performers', x: 0, y: 9, w: 4, h: 6 },
-    { i: 'my-lineup', x: 4, y: 9, w: 6, h: 8 },
-    { i: 'transactions', x: 0, y: 15, w: 5, h: 6 },
-    { i: 'news-feed', x: 5, y: 15, w: 5, h: 6 },
+    { i: 'stats', x: 0, y: 0, w: 10, h: 3, minH: 3, minW: 5 },
+    { i: 'matchup', x: 0, y: 3, w: 5, h: 6, minW: 3 },
+    { i: 'standings', x: 5, y: 3, w: 5, h: 6, minW: 3 },
+    { i: 'top-performers', x: 0, y: 9, w: 4, h: 6, minW: 2 },
+    { i: 'my-lineup', x: 4, y: 9, w: 6, h: 8, minW: 3 },
+    { i: 'transactions', x: 0, y: 15, w: 5, h: 6, minW: 2 },
+    { i: 'news-feed', x: 5, y: 15, w: 5, h: 6, minW: 2 },
   ],
   sm: [
-    { i: 'stats', x: 0, y: 0, w: 6, h: 4 },
-    { i: 'matchup', x: 0, y: 4, w: 6, h: 6 },
-    { i: 'standings', x: 0, y: 10, w: 6, h: 6 },
-    { i: 'top-performers', x: 0, y: 16, w: 6, h: 6 },
-    { i: 'my-lineup', x: 0, y: 22, w: 6, h: 8 },
-    { i: 'transactions', x: 0, y: 30, w: 6, h: 6 },
-    { i: 'news-feed', x: 0, y: 36, w: 6, h: 6 },
+    { i: 'stats', x: 0, y: 0, w: 6, h: 4, minW: 3 },
+    { i: 'matchup', x: 0, y: 4, w: 6, h: 6, minW: 3 },
+    { i: 'standings', x: 0, y: 10, w: 6, h: 6, minW: 3 },
+    { i: 'top-performers', x: 0, y: 16, w: 6, h: 6, minW: 3 },
+    { i: 'my-lineup', x: 0, y: 22, w: 6, h: 8, minW: 3 },
+    { i: 'transactions', x: 0, y: 30, w: 6, h: 6, minW: 3 },
+    { i: 'news-feed', x: 0, y: 36, w: 6, h: 6, minW: 3 },
   ],
 }
 
@@ -335,9 +336,7 @@ function TopPerformersWidget() {
               <p className="text-sm font-semibold text-white truncate">{p.playerName}</p>
               <div className="flex items-center gap-1 mt-0.5">
                 <PositionBadge position={p.position} />
-                <span className="text-xs font-semibold px-1.5 py-0.5 rounded" style={getTeamBadgeStyle(p.teamKey)}>
-                  {p.teamKey}
-                </span>
+                <TeamBadge teamKey={p.teamKey} />
               </div>
             </div>
             <span className="text-sm font-bold text-green-400 flex-shrink-0">{p.points.toFixed(1)}</span>
@@ -350,16 +349,10 @@ function TopPerformersWidget() {
 
 // ─── Widget: My Lineup ────────────────────────────────────────────────────────
 
-const statusConfig = {
-  active: { icon: CheckCircle2, color: 'text-green-400', label: 'Active' },
-  questionable: { icon: AlertCircle, color: 'text-yellow-400', label: 'Q' },
-  out: { icon: XCircle, color: 'text-red-400', label: 'OUT' },
-  bye: { icon: XCircle, color: 'text-gray-500', label: 'BYE' },
-}
-
 function MyLineupWidget() {
   const { user } = useAuth()
-  const { players, loading } = useMyRoster()
+  const { currentTeamId } = useCurrentTeam()
+  const { players, loading } = useTeamRoster(currentTeamId)
 
   // The widget only shows who's starting, per the flag on the roster row.
   // (My Team re-derives slots by position instead — see `assignSlots` there.)
@@ -410,11 +403,7 @@ function MyLineupWidget() {
                     <p className="text-sm font-semibold text-white truncate">{player.name}</p>
                     <div className="flex items-center gap-1">
                       <PositionBadge position={player.position} />
-                      {player.teamKey && (
-                        <span className="text-xs font-semibold px-1.5 py-0.5 rounded" style={getTeamBadgeStyle(player.teamKey)}>
-                          {player.teamKey}
-                        </span>
-                      )}
+                      {player.teamKey && <TeamBadge teamKey={player.teamKey} />}
                     </div>
                   </div>
                   <StatusIcon size={14} className={`flex-shrink-0 ${color}`} />
@@ -440,9 +429,9 @@ function MyLineupWidget() {
 // ─── Widget: Recent Transactions ─────────────────────────────────────────────
 
 const txTypeConfig = {
-  add: { icon: Plus, color: 'text-green-400 bg-green-400/10' },
-  drop: { icon: Minus, color: 'text-red-400 bg-red-400/10' },
-  trade: { icon: ArrowLeftRight, color: 'text-blue-400 bg-blue-400/10' },
+  add: { icon: Plus, color: 'text-green-400 bg-green-400/10', label: 'Added' },
+  drop: { icon: Minus, color: 'text-red-400 bg-red-400/10', label: 'Dropped' },
+  trade: { icon: ArrowLeftRight, color: 'text-blue-400 bg-blue-400/10', label: 'Traded' },
 }
 
 function TransactionsWidget() {
@@ -454,20 +443,20 @@ function TransactionsWidget() {
       </h3>
       <div className="flex-1 overflow-y-auto space-y-2">
         {dummyTransactions.map((tx) => {
-          const { icon: TxIcon, color } = txTypeConfig[tx.type]
+          const { icon: TxIcon, color, label } = txTypeConfig[tx.type]
           const date = new Date(tx.timestamp)
           return (
             <div key={tx.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700/50 transition-colors">
-              <div className={`p-1.5 rounded-md flex-shrink-0 ${color}`}>
+              <div className={`p-1.5 rounded-md flex-shrink-0 ${color}`} title={label}>
                 <TxIcon size={12} />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-white truncate">{tx.playerName}</p>
+                <p className="text-sm font-semibold text-white truncate">
+                  {label} · {tx.playerName}
+                </p>
                 <div className="flex items-center gap-1">
                   <PositionBadge position={tx.position} />
-                  <span className="text-xs font-semibold px-1.5 py-0.5 rounded" style={getTeamBadgeStyle(tx.teamKey)}>
-                    {tx.teamKey}
-                  </span>
+                  <TeamBadge teamKey={tx.teamKey} />
                 </div>
               </div>
               <div className="text-right flex-shrink-0">
