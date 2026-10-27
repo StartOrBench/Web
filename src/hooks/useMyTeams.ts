@@ -8,6 +8,9 @@ export interface MyTeamSummary {
   teamName: string
   leagueId: number
   leagueName: string
+  totPoints: number
+  wins: number
+  losses: number
   /**
    * League is synced from a 3rd-party provider (Sleeper/ESPN). The daily
    * import pipeline overwrites these rosters wholesale, so a lineup saved
@@ -69,6 +72,9 @@ export function useMyTeams(): MyTeams {
             teamName: team.teamName,
             leagueId: team.leagueId,
             leagueName: league?.leagueName ?? `League ${team.leagueId}`,
+            totPoints: team.totPoints,
+            wins: team.wins,
+            losses: team.losses,
             isImported: league?.provider != null,
           }
         }),

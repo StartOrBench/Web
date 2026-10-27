@@ -96,20 +96,21 @@ const VISIBLE_LAYOUTS = Object.fromEntries(
 function StatsWidget() {
   const { user } = useAuth()
   const week = useNflWeek()
+  const { currentTeam } = useCurrentTeam()
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 h-full">
       <StatCard
         label="Record"
-        value={user ? `${dummyStandings[1].wins}-${dummyStandings[1].losses}` : '0-0'}
-        subValue="Season record"
+        value={currentTeam ? `${currentTeam.wins}-${currentTeam.losses}` : '0-0'}
+        subValue={currentTeam ? currentTeam.leagueName : 'No team selected'}
         icon={Trophy}
         iconColor="text-yellow-400"
       />
       <StatCard
         label="Points For"
-        value={user ? dummyStandings[1].pointsFor.toFixed(1) : '0.0'}
-        subValue={user ? `Rank #${dummyStandings[1].rank} in league` : 'No league'}
+        value={currentTeam ? currentTeam.totPoints.toFixed(1) : '0.0'}
+        subValue="Season total"
         icon={TrendingUp}
         iconColor="text-green-400"
         trend="up"
@@ -123,8 +124,8 @@ function StatsWidget() {
       />
       <StatCard
         label="League Rank"
-        value={user ? `#${dummyStandings[1].rank}` : '#0'}
-        subValue={user ? `of ${dummyStandings.length} teams` : 'No league'}
+        value="—"
+        subValue={user ? 'Standings not available yet' : 'No league'}
         icon={Users}
         iconColor="text-purple-400"
       />
