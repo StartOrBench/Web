@@ -592,21 +592,28 @@ export async function getDefenses(): Promise<Array<NflDefense>> {
   }
 }
 
-/** One player's (or defense's) fantasy points for the current regular season, PPR. */
-export interface SeasonFantasyTotal {
+/**
+ * One player's (or defense's) current regular-season line, PPR with kickers
+ * computed — the same numbers `NflPlayerSummary` carries from search. Exactly
+ * one id is set; a defense has no projection.
+ */
+export interface SeasonFantasySummary {
   playerId: string | null
   defId: string | null
-  totalFantasyPoints: number
+  avgFantasyPoints: number | null
+  totalFantasyPoints: number | null
+  projectedPoints: number | null
+  previousWeekPoints: number | null
 }
 
-/** GET /stats/season/fantasyTotals — every player's and defense's season total */
-export async function getSeasonFantasyTotals(): Promise<Array<SeasonFantasyTotal>> {
+/** GET /stats/season/fantasySummaries — every fantasy-position player's and defense's line */
+export async function getSeasonFantasySummaries(): Promise<Array<SeasonFantasySummary>> {
   try {
-    const res = await apiFetch('/stats/season/fantasyTotals')
+    const res = await apiFetch('/stats/season/fantasySummaries')
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
   } catch (err) {
-    console.error('getSeasonFantasyTotals error:', err)
+    console.error('getSeasonFantasySummaries error:', err)
     return []
   }
 }

@@ -18,7 +18,7 @@ import {
   getActivePlayersByPositionAll,
   getDefenses,
   getLeagueRosteredAssets,
-  getSeasonFantasyTotals,
+  getSeasonFantasySummaries,
   searchPlayersByName,
 } from '@/lib/api'
 import { getTeamLogoUrl } from '@/data/dummy'
@@ -34,7 +34,7 @@ export const Route = createFileRoute('/players')({
   component: PlayersPage,
 })
 
-type BrowseSortKey = 'fullName' | 'position' | 'teamKey' | 'experience' | 'seasonPoints'
+type BrowseSortKey = 'fullName' | 'position' | 'teamKey' | 'avgFantasyPoints' | 'projectedPoints' | 'totalFantasyPoints' | 'previousWeekPoints'
 type SearchSortKey = 'name' | 'position' | 'avgFantasyPoints' | 'projectedPoints'
 type SortDir = 'asc' | 'desc'
 type AvailFilter = 'all' | 'available' | 'rostered'
@@ -83,7 +83,11 @@ interface BrowseRow {
   name: string
   position: string
   teamKey: string
-  seasonPoints: number | null
+  // Same columns as a search row; null when there's no line this season.
+  avgFantasyPoints: number | null
+  projectedPoints: number | null
+  totalFantasyPoints: number | null
+  previousWeekPoints: number | null
   headshotUrl: string
   /** Null for a defense, which has no player record (and no card to open). */
   player: NflPlayer | null
@@ -121,7 +125,7 @@ function PlayersPage() {
   const [availFilter, setAvailFilter] = useState<AvailFilter>('all')
 
   // Sort (browse uses BrowseSortKey, search uses SearchSortKey)
-  const [browseSortKey, setBrowseSortKey] = useState<BrowseSortKey>('seasonPoints')
+  const [browseSortKey, setBrowseSortKey] = useState<BrowseSortKey>('totalFantasyPoints')
   const [searchSortKey, setSearchSortKey] = useState<SearchSortKey>('name')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
@@ -129,24 +133,32 @@ function PlayersPage() {
   const inputRef = useRef<HTMLInputElement>(null)
   const isSearchMode = debouncedQuery.trim().length > 0
 
-  // ── Browse mode: players, defenses and season totals, once ──────────────────
+  // ── Browse mode: players, defenses and their season lines, once ─────────────
   useEffect(() => {
     let cancelled = false
     Promise.all([
       Promise.all(PLAYER_POSITIONS.map((pos) => getActivePlayersByPositionAll(pos))),
       getDefenses(),
-      getSeasonFantasyTotals(),
-    ]).then(([byPosition, defenses, totals]) => {
+      getSeasonFantasySummaries(),
+    ]).then(([byPosition, defenses, summaries]) => {
       if (cancelled) return
-      const points = new Map(
-        totals.map((t) => [t.playerId ?? t.defId ?? '', Number(t.totalFantasyPoints)]),
-      )
+      const byId = new Map(summaries.map((s) => [s.playerId ?? s.defId ?? '', s]))
+      const line = (id: string) => {
+        const s = byId.get(id)
+        const num = (v: number | null | undefined) => (v == null ? null : Number(v))
+        return {
+          avgFantasyPoints: num(s?.avgFantasyPoints),
+          projectedPoints: num(s?.projectedPoints),
+          totalFantasyPoints: num(s?.totalFantasyPoints),
+          previousWeekPoints: num(s?.previousWeekPoints),
+        }
+      }
       const players: Array<BrowseRow> = byPosition.flat().map((p) => ({
         id: p.playerId,
         name: p.fullName,
         position: p.position,
         teamKey: p.teamKey,
-        seasonPoints: points.get(p.playerId) ?? null,
+        ...line(p.playerId),
         headshotUrl: p.headshotUrl,
         player: p,
       }))
@@ -155,7 +167,7 @@ function PlayersPage() {
         name: `${d.teamName} D/ST`,
         position: 'DEF',
         teamKey: d.teamAbbr,
-        seasonPoints: points.get(d.defId) ?? null,
+        ...line(d.defId),
         headshotUrl: getTeamLogoUrl(d.teamAbbr),
         player: null,
       }))
@@ -215,8 +227,10 @@ function PlayersPage() {
   }, [debouncedQuery])
 
   // ── Sort handlers ─────────────────────────────────────────────────────────────
+  // Text columns start A→Z; point columns start with the highest.
   const handleBrowseSort = useCallback((key: BrowseSortKey) => {
-    setSortDir((d) => (browseSortKey === key ? (d === 'asc' ? 'desc' : 'asc') : 'asc'))
+    const firstDir: SortDir = key === 'fullName' || key === 'position' || key === 'teamKey' ? 'asc' : 'desc'
+    setSortDir((d) => (browseSortKey === key ? (d === 'asc' ? 'desc' : 'asc') : firstDir))
     setBrowseSortKey(key)
   }, [browseSortKey])
 
@@ -249,10 +263,9 @@ function PlayersPage() {
           return mul * a.position.localeCompare(b.position)
         case 'teamKey':
           return mul * a.teamKey.localeCompare(b.teamKey)
-        case 'experience':
-          return mul * ((a.player?.experience ?? -1) - (b.player?.experience ?? -1))
-        case 'seasonPoints':
-          return mul * ((a.seasonPoints ?? -Infinity) - (b.seasonPoints ?? -Infinity))
+        // No line this season counts as the lowest score.
+        default:
+          return mul * ((a[browseSortKey] ?? -Infinity) - (b[browseSortKey] ?? -Infinity))
       }
     })
 
@@ -487,7 +500,7 @@ function PlayersPage() {
                   {filteredSearch.length !== 1 ? 's' : ''}
                   {posFilter !== 'All' ? ` · ${posFilter}` : ''}
                 </p>
-                <span className="text-xs text-gray-600">Fantasy stats · 2024 season</span>
+                <span className="text-xs text-gray-600">Regular season · PPR</span>
               </div>
               <div className="overflow-x-auto rounded-xl border border-gray-700">
                 <table className="w-full text-sm">
@@ -588,7 +601,7 @@ function PlayersPage() {
                     <span className="text-gray-500"> · League rosters unavailable, hiding only your team</span>
                   )}
                 </p>
-                <span className="text-xs text-gray-600">Season Pts: regular season, PPR</span>
+                <span className="text-xs text-gray-600">Regular season · PPR</span>
               </div>
               <div className="overflow-x-auto rounded-xl border border-gray-700">
                 <table className="w-full text-sm">
@@ -611,14 +624,28 @@ function PlayersPage() {
                         </SortBtn>
                       </th>
                       <th className="px-4 py-3 text-left hidden sm:table-cell">Status</th>
-                      <th className="px-4 py-3 text-right hidden md:table-cell">
-                        <SortBtn col="experience" activeKey={browseSortKey} dir={sortDir} onSort={handleBrowseSort}>
-                          Exp
-                        </SortBtn>
+                      {/* Not sortable, for the same reason as in search. */}
+                      <th className="px-4 py-3 text-left" title="Last six scored weeks, and the last three against the season average">
+                        Trend
                       </th>
                       <th className="px-4 py-3 text-right">
-                        <SortBtn col="seasonPoints" activeKey={browseSortKey} dir={sortDir} onSort={handleBrowseSort}>
-                          Season Pts
+                        <SortBtn col="avgFantasyPoints" activeKey={browseSortKey} dir={sortDir} onSort={handleBrowseSort}>
+                          Avg Pts
+                        </SortBtn>
+                      </th>
+                      <th className="px-4 py-3 text-right hidden sm:table-cell">
+                        <SortBtn col="projectedPoints" activeKey={browseSortKey} dir={sortDir} onSort={handleBrowseSort}>
+                          Proj
+                        </SortBtn>
+                      </th>
+                      <th className="px-4 py-3 text-right hidden md:table-cell">
+                        <SortBtn col="totalFantasyPoints" activeKey={browseSortKey} dir={sortDir} onSort={handleBrowseSort}>
+                          Total Pts
+                        </SortBtn>
+                      </th>
+                      <th className="px-4 py-3 text-right hidden lg:table-cell">
+                        <SortBtn col="previousWeekPoints" activeKey={browseSortKey} dir={sortDir} onSort={handleBrowseSort}>
+                          Last Wk
                         </SortBtn>
                       </th>
                     </tr>
@@ -683,17 +710,25 @@ function PlayersPage() {
                               <span className="text-gray-600">—</span>
                             )}
                           </td>
-                          <td className="px-4 py-3 text-right text-gray-400 hidden md:table-cell">
-                            {!player ? (
-                              <span className="text-gray-600">—</span>
-                            ) : player.experience === 0 ? (
-                              <span className="text-xs text-yellow-400 font-semibold">Rookie</span>
+                          <td className="px-4 py-3">
+                            {/* A defense has no weekly player series to draw. */}
+                            {player ? (
+                              <LazyPlayerTrend playerId={player.playerId} surfaceClassName="stroke-gray-950" />
                             ) : (
-                              `${player.experience}yr`
+                              <span className="text-gray-600">—</span>
                             )}
                           </td>
                           <td className="px-4 py-3 text-right font-semibold text-green-400">
-                            {row.seasonPoints != null ? row.seasonPoints.toFixed(1) : '—'}
+                            {row.avgFantasyPoints != null ? row.avgFantasyPoints.toFixed(1) : '—'}
+                          </td>
+                          <td className="px-4 py-3 text-right text-gray-300 hidden sm:table-cell">
+                            {row.projectedPoints != null ? row.projectedPoints.toFixed(1) : '—'}
+                          </td>
+                          <td className="px-4 py-3 text-right text-gray-400 hidden md:table-cell">
+                            {row.totalFantasyPoints != null ? row.totalFantasyPoints.toFixed(0) : '—'}
+                          </td>
+                          <td className="px-4 py-3 text-right text-gray-400 hidden lg:table-cell">
+                            {row.previousWeekPoints != null ? row.previousWeekPoints.toFixed(1) : '—'}
                           </td>
                         </tr>
                       )
