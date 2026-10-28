@@ -573,6 +573,44 @@ export async function getActivePlayersByPositionPaged(
   }
 }
 
+/** A team defense — what `fantasy_rosters.def_id` points at. */
+export interface NflDefense {
+  defId: string
+  teamAbbr: string
+  teamName: string
+}
+
+/** GET /defenses — every team defense */
+export async function getDefenses(): Promise<Array<NflDefense>> {
+  try {
+    const res = await apiFetch('/defenses')
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getDefenses error:', err)
+    return []
+  }
+}
+
+/** One player's (or defense's) fantasy points for the current regular season, PPR. */
+export interface SeasonFantasyTotal {
+  playerId: string | null
+  defId: string | null
+  totalFantasyPoints: number
+}
+
+/** GET /stats/season/fantasyTotals — every player's and defense's season total */
+export async function getSeasonFantasyTotals(): Promise<Array<SeasonFantasyTotal>> {
+  try {
+    const res = await apiFetch('/stats/season/fantasyTotals')
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getSeasonFantasyTotals error:', err)
+    return []
+  }
+}
+
 // ─── Team endpoints ───────────────────────────────────────────────────────────
 
 export async function getTeamByKey(teamKey: string): Promise<NflTeam | null> {
@@ -950,6 +988,27 @@ export async function getFantasyRosterByTeam(rosterId: string): Promise<Array<Fa
   } catch (err) {
     console.error('getFantasyRosterByTeam error:', err)
     return []
+  }
+}
+
+/** A player or defense on some team's roster; exactly one id is set. */
+export interface RosteredAsset {
+  playerId: string | null
+  defId: string | null
+}
+
+/**
+ * GET /fantasy/rosters?leagueId={leagueId} — everything rostered by any team in the
+ * league; anyone not in it is a free agent. Null when it couldn't be loaded.
+ */
+export async function getLeagueRosteredAssets(leagueId: number): Promise<Array<RosteredAsset> | null> {
+  try {
+    const res = await apiFetch(`/fantasy/rosters?leagueId=${leagueId}`)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getLeagueRosteredAssets error:', err)
+    return null
   }
 }
 
