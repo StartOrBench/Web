@@ -27,6 +27,7 @@ import { statusConfig } from '@/lib/playerStatus'
 import { getLeagueMatchups, getLeagueTrades, getWeeklyTopFive } from '@/lib/api'
 import { useTeamRoster } from '@/hooks/useTeamRoster'
 import { useLeagueTeams } from '@/hooks/useLeagueTeams'
+import { DEFAULT_ROSTER_CONFIG, assignSlots } from '@/lib/lineupSlots'
 import { useNflWeek } from '@/hooks/useNflWeek'
 import { useAuth } from '@/context/AuthContext'
 import { useCurrentTeam } from '@/context/TeamContext'
@@ -427,12 +428,14 @@ function TopPerformersWidget() {
 
 function MyLineupWidget() {
   const { user } = useAuth()
-  const { currentTeamId } = useCurrentTeam()
+  const { currentTeam, currentTeamId } = useCurrentTeam()
   const { players, loading } = useTeamRoster(currentTeamId)
 
-  // The widget only shows who's starting, per the flag on the roster row.
-  // (My Team re-derives slots by position instead — see `assignSlots` there.)
-  const starters = players.filter((p) => p.isStarter)
+  // Only who's starting, per the flag on the roster row, labelled with the
+  // league's slots the same way My Team does.
+  const starters = assignSlots(players, currentTeam?.rosterConfig ?? DEFAULT_ROSTER_CONFIG).filter(
+    (p) => p.isStarter,
+  )
 
   return (
     <div className="h-full flex flex-col">

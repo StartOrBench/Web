@@ -372,6 +372,20 @@ export interface NflPlayerSeasonStats {
 
 // ─── Fantasy Leagues ──────────────────────────────────────────────────────────
 
+/** Starter slot counts and bench size, from `leagueRules.roster` (the backend's `RosterConfig`). */
+export interface RosterConfig {
+  qb: number
+  rb: number
+  wr: number
+  te: number
+  flex: number // RB/WR/TE
+  superflex: number // QB/RB/WR/TE
+  k: number
+  def: number
+  maxRosterSize: number
+  benchSize: number
+}
+
 export interface FantasyLeague {
   leagueId: number
   externalId: number | null
@@ -380,7 +394,7 @@ export interface FantasyLeague {
   leagueName: string
   rosterSize: number
   numTeams: number
-  leagueRules: unknown | null // shape varies by provider — not parsed client-side yet
+  leagueRules: unknown | null // `{ roster?: RosterConfig, ... }`; `{}` for an import that predates slot layouts
   draftId: number | null
   createdAt: string | null
   updatedAt: string | null
