@@ -18,12 +18,13 @@ import {
   getActivePlayersByPositionAll,
   searchPlayersByName,
 } from '@/lib/api'
-import { dummyMyTeam } from '@/data/dummy'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 import TeamBadge from '@/components/ui/TeamBadge'
 import LazyPlayerTrend from '@/components/ui/LazyPlayerTrend'
 import PlayerCardModal from '@/components/PlayerCardModal'
+import { useTeamRoster } from '@/hooks/useTeamRoster'
+import { useCurrentTeam } from '@/context/TeamContext'
 
 export const Route = createFileRoute('/players')({
   component: PlayersPage,
@@ -66,6 +67,8 @@ interface Selection {
 // ─── Main Players Page ────────────────────────────────────────────────────────
 
 function PlayersPage() {
+  const { currentTeamId } = useCurrentTeam()
+  const { players: roster } = useTeamRoster(currentTeamId)
   const [query, setQuery] = useState('')
 
   // Browse mode (position selected, no search query)
@@ -158,7 +161,7 @@ function PlayersPage() {
     setSearchSortKey(key)
   }, [searchSortKey])
 
-  const rosteredNames = new Set(dummyMyTeam.map((p) => p.name))
+  const rosteredNames = new Set(roster.map((p) => p.name))
 
   // ── Filtered + sorted browse results ─────────────────────────────────────────
   const filteredBrowse = browseResults

@@ -14,7 +14,6 @@ import { LazyLoadImage } from 'react-lazy-load-image-component'
 import 'react-lazy-load-image-component/src/effects/blur.css'
 
 import type { NewsArticle } from '@/data/dummy'
-import { dummyNews } from '@/data/dummy'
 
 export const Route = createFileRoute('/news')({
   component: NewsPage,
@@ -238,10 +237,13 @@ function NewsPage() {
   const [activeFilter, setActiveFilter] = useState<FilterType>('All')
   const [selectedArticle, setSelectedArticle] = useState<NewsArticle | null>(null)
 
+  // No news endpoint yet.
+  const articles: Array<NewsArticle> = []
+
   const filtered =
     activeFilter === 'All'
-      ? dummyNews
-      : dummyNews.filter((a) => a.category === activeFilter)
+      ? articles
+      : articles.filter((a) => a.category === activeFilter)
 
   const featured = filtered.at(0)
   const rest = filtered.slice(1)
@@ -263,7 +265,7 @@ function NewsPage() {
         <div className="flex items-center gap-2 mt-4 overflow-x-auto pb-1">
           <Filter size={13} className="text-gray-500 flex-shrink-0" />
           {FILTERS.map((f) => {
-            const count = f === 'All' ? dummyNews.length : dummyNews.filter((a) => a.category === f).length
+            const count = f === 'All' ? articles.length : articles.filter((a) => a.category === f).length
             const cfg = f !== 'All' ? categoryConfig[f] : null
             const FilterIcon = cfg?.icon
             return (

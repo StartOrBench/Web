@@ -19,18 +19,17 @@ import {
 import 'react-grid-layout/css/styles.css'
 import 'react-resizable/css/styles.css'
 
-import type { TopPerformer } from '@/data/dummy'
+import type {
+  FantasyStanding,
+  NewsArticle,
+  RecentTransaction,
+  TopPerformer,
+  WeeklyMatchup,
+} from '@/data/dummy'
 import StatCard from '@/components/ui/StatCard'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 import TeamBadge from '@/components/ui/TeamBadge'
-import {
-  dummyMatchups,
-  dummyNews,
-  dummyStandings,
-  dummyTopPerformers,
-  dummyTransactions,
-} from '@/data/dummy'
 import { statusConfig } from '@/lib/playerStatus'
 import { getWeeklyTopFive } from '@/lib/api'
 import { useTeamRoster } from '@/hooks/useTeamRoster'
@@ -133,11 +132,34 @@ function StatsWidget() {
   )
 }
 
+function EmptyWidget({ message }: { message: string }) {
+  return (
+    <div className="flex-1 flex items-center justify-center">
+      <p className="text-sm text-gray-500">{message}</p>
+    </div>
+  )
+}
+
 // ─── Widget: Current Matchup ──────────────────────────────────────────────────
 
 function MatchupWidget() {
   const week = useNflWeek()
-  const matchup = dummyMatchups[0]
+  // No matchup endpoint yet.
+  const matchups: Array<WeeklyMatchup> = []
+  const matchup = matchups.at(0)
+
+  if (!matchup) {
+    return (
+      <div className="h-full flex flex-col">
+        <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-4 flex items-center gap-2">
+          <Activity size={14} />
+          Week {week} Matchup
+        </h3>
+        <EmptyWidget message="No matchup available" />
+      </div>
+    )
+  }
+
   const diff = matchup.homeScore - matchup.awayScore
   const isWinning = diff > 0
 
@@ -207,55 +229,62 @@ function MatchupWidget() {
 // ─── Widget: Standings ────────────────────────────────────────────────────────
 
 function StandingsWidget() {
+  // No standings endpoint yet.
+  const standings: Array<FantasyStanding> = []
+
   return (
     <div className="h-full flex flex-col">
       <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3 flex items-center gap-2">
         <Trophy size={14} />
         League Standings
       </h3>
-      <div className="flex-1 overflow-y-auto">
-        <table className="w-full text-xs">
-          <thead>
-            <tr className="text-gray-500 border-b border-gray-700">
-              <th className="text-left pb-2 font-medium">#</th>
-              <th className="text-left pb-2 font-medium">Team</th>
-              <th className="text-center pb-2 font-medium">W-L</th>
-              <th className="text-right pb-2 font-medium">PF</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-800">
-            {dummyStandings.map((team) => {
-              const isMe = team.owner === 'You'
-              return (
-                <tr
-                  key={team.rank}
-                  className={`${isMe ? 'bg-green-500/10' : ''} hover:bg-gray-700/50 transition-colors`}
-                >
-                  <td className="py-2 pr-2">
-                    <span className={`font-bold ${team.rank <= 3 ? 'text-yellow-400' : 'text-gray-400'}`}>
-                      {team.rank}
-                    </span>
-                  </td>
-                  <td className="py-2">
-                    <div>
-                      <p className={`font-semibold truncate ${isMe ? 'text-green-400' : 'text-white'}`}>
-                        {isMe ? `★ ${team.teamName}` : team.teamName}
-                      </p>
-                      <p className="text-gray-500">{team.owner}</p>
-                    </div>
-                  </td>
-                  <td className="py-2 text-center text-gray-300">
-                    {team.wins}-{team.losses}
-                  </td>
-                  <td className="py-2 text-right text-gray-300">
-                    {team.pointsFor.toFixed(0)}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+      {standings.length === 0 ? (
+        <EmptyWidget message="No standings available" />
+      ) : (
+        <div className="flex-1 overflow-y-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-gray-500 border-b border-gray-700">
+                <th className="text-left pb-2 font-medium">#</th>
+                <th className="text-left pb-2 font-medium">Team</th>
+                <th className="text-center pb-2 font-medium">W-L</th>
+                <th className="text-right pb-2 font-medium">PF</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-800">
+              {standings.map((team) => {
+                const isMe = team.owner === 'You'
+                return (
+                  <tr
+                    key={team.rank}
+                    className={`${isMe ? 'bg-green-500/10' : ''} hover:bg-gray-700/50 transition-colors`}
+                  >
+                    <td className="py-2 pr-2">
+                      <span className={`font-bold ${team.rank <= 3 ? 'text-yellow-400' : 'text-gray-400'}`}>
+                        {team.rank}
+                      </span>
+                    </td>
+                    <td className="py-2">
+                      <div>
+                        <p className={`font-semibold truncate ${isMe ? 'text-green-400' : 'text-white'}`}>
+                          {isMe ? `★ ${team.teamName}` : team.teamName}
+                        </p>
+                        <p className="text-gray-500">{team.owner}</p>
+                      </div>
+                    </td>
+                    <td className="py-2 text-center text-gray-300">
+                      {team.wins}-{team.losses}
+                    </td>
+                    <td className="py-2 text-right text-gray-300">
+                      {team.pointsFor.toFixed(0)}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }
@@ -264,7 +293,7 @@ function StandingsWidget() {
 
 function TopPerformersWidget() {
   const currentWeek = useNflWeek()
-  const [performers, setPerformers] = useState<Array<TopPerformer>>(dummyTopPerformers)
+  const [performers, setPerformers] = useState<Array<TopPerformer>>([])
   const [week, setWeek] = useState(currentWeek)
   const [loading, setLoading] = useState(false)
   // The live week lands a tick after the calendar estimate, so the widget has to
@@ -286,18 +315,17 @@ function TopPerformersWidget() {
     setLoading(true)
     getWeeklyTopFive(week).then((results) => {
       if (cancelled) return
-      if (results.length > 0) {
-        setPerformers(
-          results.map((r, i) => ({
-            rank: i + 1,
-            playerName: r.fullName,
-            position: r.position,
-            teamKey: r.team,
-            points: Number(r.fantasyPoints),
-            headshotUrl: r.headshotUrl ?? '',
-          })),
-        )
-      }
+      // Replace even when empty, so a week without stats doesn't keep the last week's list.
+      setPerformers(
+        results.map((r, i) => ({
+          rank: i + 1,
+          playerName: r.fullName,
+          position: r.position,
+          teamKey: r.team,
+          points: Number(r.fantasyPoints),
+          headshotUrl: r.headshotUrl ?? '',
+        })),
+      )
       setLoading(false)
     })
     return () => { cancelled = true }
@@ -326,24 +354,28 @@ function TopPerformersWidget() {
           </button>
         </div>
       </h3>
-      <div className="flex-1 overflow-y-auto space-y-2">
-        {performers.map((p) => (
-          <div key={p.rank} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700/50 transition-colors">
-            <span className={`text-xs font-bold w-4 ${p.rank === 1 ? 'text-yellow-400' : 'text-gray-500'}`}>
-              {p.rank}
-            </span>
-            <PlayerHeadshot src={p.headshotUrl} alt={p.playerName} size={36} />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-white truncate">{p.playerName}</p>
-              <div className="flex items-center gap-1 mt-0.5">
-                <PositionBadge position={p.position} />
-                <TeamBadge teamKey={p.teamKey} />
+      {performers.length === 0 ? (
+        <EmptyWidget message={loading ? 'Loading…' : `No stats for week ${week}`} />
+      ) : (
+        <div className="flex-1 overflow-y-auto space-y-2">
+          {performers.map((p) => (
+            <div key={p.rank} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700/50 transition-colors">
+              <span className={`text-xs font-bold w-4 ${p.rank === 1 ? 'text-yellow-400' : 'text-gray-500'}`}>
+                {p.rank}
+              </span>
+              <PlayerHeadshot src={p.headshotUrl} alt={p.playerName} size={36} />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-white truncate">{p.playerName}</p>
+                <div className="flex items-center gap-1 mt-0.5">
+                  <PositionBadge position={p.position} />
+                  <TeamBadge teamKey={p.teamKey} />
+                </div>
               </div>
+              <span className="text-sm font-bold text-green-400 flex-shrink-0">{p.points.toFixed(1)}</span>
             </div>
-            <span className="text-sm font-bold text-green-400 flex-shrink-0">{p.points.toFixed(1)}</span>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -436,39 +468,46 @@ const txTypeConfig = {
 }
 
 function TransactionsWidget() {
+  // No transactions endpoint yet.
+  const transactions: Array<RecentTransaction> = []
+
   return (
     <div className="h-full flex flex-col">
       <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3 flex items-center gap-2">
         <RefreshCw size={14} />
         Recent Moves
       </h3>
-      <div className="flex-1 overflow-y-auto space-y-2">
-        {dummyTransactions.map((tx) => {
-          const { icon: TxIcon, color, label } = txTypeConfig[tx.type]
-          const date = new Date(tx.timestamp)
-          return (
-            <div key={tx.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700/50 transition-colors">
-              <div className={`p-1.5 rounded-md flex-shrink-0 ${color}`} title={label}>
-                <TxIcon size={12} />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-white truncate">
-                  {label} · {tx.playerName}
-                </p>
-                <div className="flex items-center gap-1">
-                  <PositionBadge position={tx.position} />
-                  <TeamBadge teamKey={tx.teamKey} />
+      {transactions.length === 0 ? (
+        <EmptyWidget message="No recent moves" />
+      ) : (
+        <div className="flex-1 overflow-y-auto space-y-2">
+          {transactions.map((tx) => {
+            const { icon: TxIcon, color, label } = txTypeConfig[tx.type]
+            const date = new Date(tx.timestamp)
+            return (
+              <div key={tx.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700/50 transition-colors">
+                <div className={`p-1.5 rounded-md flex-shrink-0 ${color}`} title={label}>
+                  <TxIcon size={12} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-white truncate">
+                    {label} · {tx.playerName}
+                  </p>
+                  <div className="flex items-center gap-1">
+                    <PositionBadge position={tx.position} />
+                    <TeamBadge teamKey={tx.teamKey} />
+                  </div>
+                </div>
+                <div className="text-right flex-shrink-0">
+                  <p className="text-xs text-gray-500">
+                    {date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                  </p>
                 </div>
               </div>
-              <div className="text-right flex-shrink-0">
-                <p className="text-xs text-gray-500">
-                  {date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                </p>
-              </div>
-            </div>
-          )
-        })}
-      </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
@@ -483,6 +522,9 @@ const categoryColors = {
 // ─── Widget: News Feed ────────────────────────────────────────────────────────
 
 function NewsFeedWidget() {
+  // No news endpoint yet.
+  const news: Array<NewsArticle> = []
+
   return (
     <div className="h-full flex flex-col">
       <div className="flex items-center justify-between mb-3">
@@ -497,21 +539,25 @@ function NewsFeedWidget() {
           All <ArrowRight size={12} />
         </Link>
       </div>
-      <div className="flex-1 overflow-y-auto space-y-3">
-        {dummyNews.slice(0, 4).map((article) => (
-          <div key={article.id} className="p-2 rounded-lg hover:bg-gray-700/50 transition-colors cursor-pointer">
-            <div className="flex items-center gap-1.5 mb-1">
-              <span className={`text-xs font-semibold px-1.5 py-0.5 rounded capitalize ${categoryColors[article.category]}`}>
-                {article.category}
-              </span>
+      {news.length === 0 ? (
+        <EmptyWidget message="No news available" />
+      ) : (
+        <div className="flex-1 overflow-y-auto space-y-3">
+          {news.slice(0, 4).map((article) => (
+            <div key={article.id} className="p-2 rounded-lg hover:bg-gray-700/50 transition-colors cursor-pointer">
+              <div className="flex items-center gap-1.5 mb-1">
+                <span className={`text-xs font-semibold px-1.5 py-0.5 rounded capitalize ${categoryColors[article.category]}`}>
+                  {article.category}
+                </span>
+              </div>
+              <p className="text-xs font-semibold text-white leading-snug line-clamp-2">
+                {article.title}
+              </p>
+              <p className="text-xs text-gray-500 mt-1">{article.source}</p>
             </div>
-            <p className="text-xs font-semibold text-white leading-snug line-clamp-2">
-              {article.title}
-            </p>
-            <p className="text-xs text-gray-500 mt-1">{article.source}</p>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
