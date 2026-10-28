@@ -375,7 +375,7 @@ export interface NflPlayerSeasonStats {
 export interface FantasyLeague {
   leagueId: number
   externalId: number | null
-  provider: string | null // e.g. 'SLEEPER'; null for natively-created leagues
+  provider: string | null // e.g. 'sleeper'; 'SOB' for natively-created leagues
   season: number
   leagueName: string
   rosterSize: number
@@ -816,6 +816,98 @@ export async function getFantasyTeamsByUser(userId: string): Promise<Array<Fanta
     return res.json()
   } catch (err) {
     console.error('getFantasyTeamsByUser error:', err)
+    return []
+  }
+}
+
+/** GET /fantasy/teams?leagueId={leagueId} — every team in the league, in standings order */
+export async function getFantasyTeamsByLeague(leagueId: number): Promise<Array<FantasyTeamInfo>> {
+  try {
+    const res = await apiFetch(`/fantasy/teams?leagueId=${leagueId}`)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getFantasyTeamsByLeague error:', err)
+    return []
+  }
+}
+
+// ─── Fantasy Season (native leagues only) ─────────────────────────────────────
+
+/** One game of a league week. Points are null until the week is settled; result is P, H, A or T. */
+export interface FantasyMatchup {
+  matchupId: number
+  homeTeamId: string
+  homeTeamName: string
+  awayTeamId: string
+  awayTeamName: string
+  homePoints: number | null
+  awayPoints: number | null
+  result: 'P' | 'H' | 'A' | 'T'
+  settledAt: string | null
+}
+
+export interface FantasyMatchups {
+  leagueId: number
+  week: number | null
+  matchups: Array<FantasyMatchup>
+}
+
+/** GET /fantasy/leagues/{leagueId}/matchups — the league's current week; 404 for imported leagues */
+export async function getLeagueMatchups(leagueId: number): Promise<FantasyMatchups | null> {
+  try {
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/matchups`)
+    if (res.status === 404) return null
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getLeagueMatchups error:', err)
+    return null
+  }
+}
+
+// ─── Fantasy Trades (native leagues only) ─────────────────────────────────────
+
+export type TradeStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED' | 'REVERSED' | 'EXPIRED'
+
+/** One player or defense in a trade, and the team that gives it up. */
+export interface TradeItem {
+  fromTeamId: string
+  playerId: string | null
+  defId: string | null
+  name: string
+  position: string
+}
+
+export interface Trade {
+  tradeId: string
+  leagueId: number
+  proposerTeamId: string
+  proposerTeamName: string
+  recipientTeamId: string
+  recipientTeamName: string
+  status: TradeStatus
+  message: string | null
+  createdAt: string
+  respondedAt: string | null
+  reversedAt: string | null
+  items: Array<TradeItem>
+}
+
+/** GET /fantasy/leagues/{leagueId}/trades?status=&size= — newest first */
+export async function getLeagueTrades(
+  leagueId: number,
+  status?: TradeStatus,
+  size = 25,
+): Promise<Array<Trade>> {
+  const params = new URLSearchParams({ size: String(size) })
+  if (status) params.set('status', status)
+  try {
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/trades?${params}`)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getLeagueTrades error:', err)
     return []
   }
 }

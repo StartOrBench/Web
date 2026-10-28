@@ -12,30 +12,6 @@ export interface NewsArticle {
   teamKey?: string
 }
 
-export interface FantasyStanding {
-  rank: number
-  teamName: string
-  owner: string
-  wins: number
-  losses: number
-  ties: number
-  pointsFor: number
-  pointsAgainst: number
-  streak: string
-}
-
-export interface WeeklyMatchup {
-  id: string
-  week: number
-  homeTeam: string
-  homeOwner: string
-  homeScore: number
-  awayTeam: string
-  awayOwner: string
-  awayScore: number
-  isCompleted: boolean
-}
-
 export interface MyTeamPlayer {
   id: string
   /** The fantasy team (`fantasy_rosters.roster_id`) this player is rostered on — which lineup a save writes to. */
@@ -50,16 +26,6 @@ export interface MyTeamPlayer {
   headshotUrl: string
   isStarter: boolean
   slot: string
-}
-
-export interface RecentTransaction {
-  id: string
-  type: 'add' | 'drop' | 'trade'
-  playerName: string
-  position: string
-  teamKey: string
-  fantasyTeam: string
-  timestamp: string
 }
 
 export interface TopPerformer {

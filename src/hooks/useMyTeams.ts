@@ -75,7 +75,8 @@ export function useMyTeams(): MyTeams {
             totPoints: team.totPoints,
             wins: team.wins,
             losses: team.losses,
-            isImported: league?.provider != null,
+            // Native leagues are provider 'SOB'; anything else came from an import.
+            isImported: league?.provider != null && league.provider !== 'SOB',
           }
         }),
       )
