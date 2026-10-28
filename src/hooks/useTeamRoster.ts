@@ -17,7 +17,7 @@ function toPlayer(
   directory: Map<string, NflPlayer>,
 ): MyTeamPlayer | null {
   // Defenses are rostered by `defId` and have no row in nfl_players, so the
-  // abbreviation carried on the entry is all there is to render from.
+  // abbreviation and logo carried on the entry are all there is to render from.
   if (!entry.playerId && entry.defId) {
     const abbr = entry.teamAbbr ?? ''
     return {
@@ -30,7 +30,7 @@ function toPlayer(
       projectedPoints: 0,
       lastWeekPoints: 0,
       status: 'active',
-      headshotUrl: '',
+      headshotUrl: entry.logoUrl ?? '',
       isStarter: entry.isStarter,
       slot: 'BN',
     }

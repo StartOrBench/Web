@@ -294,7 +294,7 @@ function TopPerformersWidget() {
             position: r.position,
             teamKey: r.team,
             points: Number(r.fantasyPoints),
-            headshotUrl: '',
+            headshotUrl: r.headshotUrl ?? '',
           })),
         )
       }

@@ -238,6 +238,7 @@ export interface NflWeeklyLeader {
   avgFantasyPoints: number
   totalFantasyPoints: number
   prevWeekPoints: number
+  headshotUrl: string | null
 }
 
 // ─── Weekly points trend ──────────────────────────────────────────────────────
@@ -479,6 +480,7 @@ export interface FantasyRosterEntry {
   createdAt: string | null
   updatedAt: string | null
   teamAbbr: string | null
+  logoUrl: string | null
 }
 
 // ─── Player endpoints ─────────────────────────────────────────────────────────
