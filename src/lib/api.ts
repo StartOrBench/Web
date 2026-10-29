@@ -891,17 +891,23 @@ export async function getFantasyTeamsByLeague(leagueId: number): Promise<Array<F
   }
 }
 
-// ─── Fantasy Season (native leagues only) ─────────────────────────────────────
+// ─── Fantasy Season ───────────────────────────────────────────────────────────
 
-/** One game of a league week. Points are null until the week is settled; result is P, H, A or T. */
+/**
+ * One game of a league week; result is P, H, A or T. Native leagues have points once the week is
+ * settled; imported leagues have live points during games and projected totals (our projections,
+ * summed over each team's starters). awayTeamId is null on an imported league's bye.
+ */
 export interface FantasyMatchup {
   matchupId: number
   homeTeamId: string
   homeTeamName: string
-  awayTeamId: string
-  awayTeamName: string
+  awayTeamId: string | null
+  awayTeamName: string | null
   homePoints: number | null
   awayPoints: number | null
+  homeProjected: number | null
+  awayProjected: number | null
   result: 'P' | 'H' | 'A' | 'T'
   settledAt: string | null
 }
@@ -912,11 +918,19 @@ export interface FantasyMatchups {
   matchups: Array<FantasyMatchup>
 }
 
-/** GET /fantasy/leagues/{leagueId}/matchups — the league's current week; 404 for imported leagues */
-export async function getLeagueMatchups(leagueId: number): Promise<FantasyMatchups | null> {
+/**
+ * GET /fantasy/leagues/{leagueId}/matchups?week= — one week's games (default: the league's current
+ * week). A week outside the schedule (400) comes back with no games; an unknown league (404) as null.
+ */
+export async function getLeagueMatchups(
+  leagueId: number,
+  week?: number,
+): Promise<FantasyMatchups | null> {
   try {
-    const res = await apiFetch(`/fantasy/leagues/${leagueId}/matchups`)
+    const query = week != null ? `?week=${week}` : ''
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/matchups${query}`)
     if (res.status === 404) return null
+    if (res.status === 400) return { leagueId, week: week ?? null, matchups: [] }
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
   } catch (err) {
