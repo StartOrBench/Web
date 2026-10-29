@@ -261,7 +261,10 @@ function applyLineupDraft(
 function MyTeamPage() {
   const { user } = useAuth()
   const { teams, loading: teamsLoading, currentTeam, currentTeamId } = useCurrentTeam()
-  const { players, loading: rosterLoading, refetch } = useTeamRoster(currentTeamId)
+  const { players, loading: rosterLoading, refetch } = useTeamRoster(
+    currentTeamId,
+    currentTeam?.currentWeek,
+  )
   const [roster, setRoster] = useState<Array<MyTeamPlayer>>([])
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null)

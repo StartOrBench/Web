@@ -78,8 +78,12 @@ export interface TeamRoster {
  * for whichever team is currently selected, so it lives here instead of
  * being duplicated (and drifting) in each route. Players come back
  * unslotted (`slot: 'BN'`) — deciding who starts is the caller's job.
+ *
+ * `week` pins each player's `projectedPoints` to that week (pass the team's
+ * league `currentWeek`) so the total agrees with a matchup projection computed
+ * for the same week; omit for each player's latest available projection.
  */
-export function useTeamRoster(teamId: string | null): TeamRoster {
+export function useTeamRoster(teamId: string | null, week?: number | null): TeamRoster {
   const [players, setPlayers] = useState<Array<MyTeamPlayer>>([])
   const [loading, setLoading] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
@@ -108,7 +112,7 @@ export function useTeamRoster(teamId: string | null): TeamRoster {
       const [summaries, directory] = await Promise.all([
         Promise.all(
           entries.map((e) =>
-            e.playerId ? getPlayerById(e.playerId) : Promise.resolve(null),
+            e.playerId ? getPlayerById(e.playerId, week ?? undefined) : Promise.resolve(null),
           ),
         ),
         getActivePlayerDirectory(),
@@ -150,7 +154,7 @@ export function useTeamRoster(teamId: string | null): TeamRoster {
     return () => {
       cancelled = true
     }
-  }, [teamId, reloadToken])
+  }, [teamId, week, reloadToken])
 
   const refetch = () => setReloadToken((t) => t + 1)
 
