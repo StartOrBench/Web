@@ -6,6 +6,8 @@ import {
   ArrowLeftRight,
   ArrowRight,
   BarChart2,
+  ChevronLeft,
+  ChevronRight,
   RefreshCw,
   Star,
   TrendingUp,
@@ -24,6 +26,7 @@ import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 import TeamBadge from '@/components/ui/TeamBadge'
 import { statusConfig } from '@/lib/playerStatus'
+import { cn } from '@/lib/utils'
 import { getLeagueMatchups, getLeagueTrades, getWeeklyTopFive } from '@/lib/api'
 import { useTeamRoster } from '@/hooks/useTeamRoster'
 import { useLeagueTeams } from '@/hooks/useLeagueTeams'
@@ -136,15 +139,20 @@ function EmptyWidget({ message }: { message: string }) {
   )
 }
 
-// ─── Widget: Current Matchup ──────────────────────────────────────────────────
+// ─── Widget: Matchup ──────────────────────────────────────────────────────────
+
+const FIRST_WEEK = 1
+const LAST_WEEK = 18
 
 function MatchupWidget() {
   const nflWeek = useNflWeek()
   const { currentTeam } = useCurrentTeam()
   const [data, setData] = useState<FantasyMatchups | null>(null)
   const [loading, setLoading] = useState(false)
-  // Only native leagues have a schedule; the endpoint 404s for imported ones.
-  const leagueId = currentTeam && !currentTeam.isImported ? currentTeam.leagueId : null
+  const leagueId = currentTeam?.leagueId ?? null
+  // A picked week belongs to the league it was picked in; switching teams goes back to the current week.
+  const [picked, setPicked] = useState<{ leagueId: number; week: number } | null>(null)
+  const pickedWeek = picked && picked.leagueId === leagueId ? picked.week : null
 
   useEffect(() => {
     if (leagueId == null) {
@@ -153,33 +161,74 @@ function MatchupWidget() {
     }
     let cancelled = false
     setLoading(true)
-    getLeagueMatchups(leagueId).then((result) => {
+    getLeagueMatchups(leagueId, pickedWeek ?? undefined).then((result) => {
       if (cancelled) return
       setData(result)
       setLoading(false)
     })
     return () => { cancelled = true }
-  }, [leagueId])
+  }, [leagueId, pickedWeek])
 
-  const week = data?.week ?? nflWeek
+  const week = pickedWeek ?? data?.week ?? nflWeek
+  const goTo = (target: number) => {
+    if (leagueId != null) setPicked({ leagueId, week: target })
+  }
+
+  const header = (
+    <div className="flex items-center justify-between mb-4">
+      <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide flex items-center gap-2">
+        <Activity size={14} />
+        Week {week} Matchup
+      </h3>
+      {leagueId != null && (
+        <div className="flex items-center gap-1">
+          {pickedWeek != null && (
+            <button
+              type="button"
+              onClick={() => setPicked(null)}
+              className="text-xs text-gray-400 hover:text-white px-2 py-0.5 rounded-md hover:bg-gray-700 transition-colors"
+            >
+              Current
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="Previous week"
+            disabled={week <= FIRST_WEEK}
+            onClick={() => goTo(week - 1)}
+            className="p-1 rounded-md text-gray-400 hover:text-white hover:bg-gray-700 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <button
+            type="button"
+            aria-label="Next week"
+            disabled={week >= LAST_WEEK}
+            onClick={() => goTo(week + 1)}
+            className="p-1 rounded-md text-gray-400 hover:text-white hover:bg-gray-700 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+
   const game = data?.matchups.find(
     (m) => m.homeTeamId === currentTeam?.teamId || m.awayTeamId === currentTeam?.teamId,
   )
 
-  if (!currentTeam || currentTeam.isImported || !game) {
+  if (!currentTeam || !game || game.awayTeamId == null) {
     const message = !currentTeam
       ? 'No team selected'
-      : currentTeam.isImported
-        ? "Matchups aren't available for imported leagues"
-        : loading
-          ? 'Loading…'
+      : loading
+        ? 'Loading…'
+        : game
+          ? 'Bye week'
           : 'No matchup this week'
     return (
       <div className="h-full flex flex-col">
-        <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-4 flex items-center gap-2">
-          <Activity size={14} />
-          Week {week} Matchup
-        </h3>
+        {header}
         <EmptyWidget message={message} />
       </div>
     )
@@ -187,24 +236,41 @@ function MatchupWidget() {
 
   // Shown from the current team's side, whichever slot it holds.
   const isHome = game.homeTeamId === currentTeam.teamId
+  const myPoints = isHome ? game.homePoints : game.awayPoints
+  const oppPoints = isHome ? game.awayPoints : game.homePoints
+  const myProjected = isHome ? game.homeProjected : game.awayProjected
+  const oppProjected = isHome ? game.awayProjected : game.homeProjected
   const matchup = {
-    myTeam: isHome ? game.homeTeamName : game.awayTeamName,
-    myScore: Number((isHome ? game.homePoints : game.awayPoints) ?? 0),
-    oppTeam: isHome ? game.awayTeamName : game.homeTeamName,
-    oppScore: Number((isHome ? game.awayPoints : game.homePoints) ?? 0),
+    myTeam: (isHome ? game.homeTeamName : game.awayTeamName) ?? '',
+    myScore: Number(myPoints ?? 0),
+    oppTeam: (isHome ? game.awayTeamName : game.homeTeamName) ?? '',
+    oppScore: Number(oppPoints ?? 0),
   }
-  // Points only exist once the week is settled; there is no live scoring.
+  // Native leagues get points when the week settles; imported ones get them live during games.
   const settled = game.settledAt != null
+  const hasPoints = myPoints != null || oppPoints != null
+  const hasProjection = myProjected != null || oppProjected != null
   const diff = matchup.myScore - matchup.oppScore
   const isWinning = diff > 0
   const total = matchup.myScore + matchup.oppScore
+  const status = settled
+    ? diff === 0
+      ? 'Tied'
+      : isWinning
+        ? `Won by ${diff.toFixed(1)}`
+        : `Lost by ${Math.abs(diff).toFixed(1)}`
+    : hasPoints
+      ? diff === 0
+        ? 'Even'
+        : isWinning
+          ? `Leading by ${diff.toFixed(1)}`
+          : `Trailing by ${Math.abs(diff).toFixed(1)}`
+      : 'Not started'
+  const tone = !hasPoints || diff === 0 ? 'text-gray-300' : isWinning ? 'text-green-400' : 'text-red-400'
 
   return (
     <div className="h-full flex flex-col">
-      <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-4 flex items-center gap-2">
-        <Activity size={14} />
-        Week {week} Matchup
-      </h3>
+      {header}
 
       <div className="flex-1 flex flex-col justify-center">
         {/* Score */}
@@ -219,23 +285,23 @@ function MatchupWidget() {
 
           <div className="text-center px-4">
             <div className="flex items-center gap-3">
-              <span className={`text-3xl font-black ${!settled ? 'text-gray-300' : isWinning ? 'text-green-400' : 'text-red-400'}`}>
-                {settled ? matchup.myScore.toFixed(1) : '—'}
+              <span className={cn('text-3xl font-black', tone)}>
+                {hasPoints ? matchup.myScore.toFixed(1) : '—'}
               </span>
               <span className="text-gray-500 font-bold">vs</span>
               <span className="text-3xl font-black text-gray-300">
-                {settled ? matchup.oppScore.toFixed(1) : '—'}
+                {hasPoints ? matchup.oppScore.toFixed(1) : '—'}
               </span>
             </div>
-            <span className={`text-xs font-bold mt-1 block ${!settled ? 'text-gray-500' : isWinning ? 'text-green-400' : 'text-red-400'}`}>
-              {!settled
-                ? 'Scored when the week settles'
-                : diff === 0
-                  ? 'Tied'
-                  : isWinning
-                    ? `Won by ${diff.toFixed(1)}`
-                    : `Lost by ${Math.abs(diff).toFixed(1)}`}
+            <span className={cn('text-xs font-bold mt-1 block', hasPoints ? tone : 'text-gray-500')}>
+              {status}
             </span>
+            {hasProjection && (
+              <span className="text-xs text-gray-500 mt-1 block">
+                Proj {myProjected != null ? Number(myProjected).toFixed(1) : '—'} –{' '}
+                {oppProjected != null ? Number(oppProjected).toFixed(1) : '—'}
+              </span>
+            )}
           </div>
 
           <div className="text-center flex-1">
@@ -344,8 +410,11 @@ function TopPerformersWidget() {
   // follow it — but only until the user steps the week themselves, or their
   // choice would be yanked back out from under them.
   const stepped = useRef(false)
+  // The week being followed, so an empty one can fall back to the week before.
+  const followed = useRef(currentWeek)
 
   useEffect(() => {
+    followed.current = currentWeek
     if (!stepped.current) setWeek(currentWeek)
   }, [currentWeek])
 
@@ -359,6 +428,11 @@ function TopPerformersWidget() {
     setLoading(true)
     getWeeklyTopFive(week).then((results) => {
       if (cancelled) return
+      // Until the current week's first game has stats, show the week before (not once the user steps).
+      if (results.length === 0 && !stepped.current && week === followed.current && week > 1) {
+        setWeek(week - 1)
+        return
+      }
       // Replace even when empty, so a week without stats doesn't keep the last week's list.
       setPerformers(
         results.map((r, i) => ({
