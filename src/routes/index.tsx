@@ -6,8 +6,6 @@ import {
   ArrowLeftRight,
   ArrowRight,
   BarChart2,
-  Minus,
-  Plus,
   RefreshCw,
   Star,
   TrendingUp,
@@ -19,21 +17,17 @@ import {
 import 'react-grid-layout/css/styles.css'
 import 'react-resizable/css/styles.css'
 
-import type { TopPerformer } from '@/data/dummy'
+import type { NewsArticle, TopPerformer } from '@/data/dummy'
+import type { FantasyMatchups, Trade } from '@/lib/api'
 import StatCard from '@/components/ui/StatCard'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 import TeamBadge from '@/components/ui/TeamBadge'
-import {
-  dummyMatchups,
-  dummyNews,
-  dummyStandings,
-  dummyTopPerformers,
-  dummyTransactions,
-} from '@/data/dummy'
 import { statusConfig } from '@/lib/playerStatus'
-import { getWeeklyTopFive } from '@/lib/api'
+import { getLeagueMatchups, getLeagueTrades, getWeeklyTopFive } from '@/lib/api'
 import { useTeamRoster } from '@/hooks/useTeamRoster'
+import { useLeagueTeams } from '@/hooks/useLeagueTeams'
+import { DEFAULT_ROSTER_CONFIG, assignSlots } from '@/lib/lineupSlots'
 import { useNflWeek } from '@/hooks/useNflWeek'
 import { useAuth } from '@/context/AuthContext'
 import { useCurrentTeam } from '@/context/TeamContext'
@@ -94,9 +88,10 @@ const VISIBLE_LAYOUTS = Object.fromEntries(
 // ─── Widget: Stats Row ────────────────────────────────────────────────────────
 
 function StatsWidget() {
-  const { user } = useAuth()
   const week = useNflWeek()
   const { currentTeam } = useCurrentTeam()
+  const { teams: leagueTeams } = useLeagueTeams(currentTeam?.leagueId ?? null)
+  const rank = currentTeam ? leagueTeams.findIndex((t) => t.userTeamId === currentTeam.teamId) + 1 : 0
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 h-full">
@@ -124,8 +119,8 @@ function StatsWidget() {
       />
       <StatCard
         label="League Rank"
-        value="—"
-        subValue={user ? 'Standings not available yet' : 'No league'}
+        value={rank > 0 ? `#${rank}` : '—'}
+        subValue={rank > 0 ? `of ${leagueTeams.length} teams` : currentTeam ? 'Standings not available yet' : 'No league'}
         icon={Users}
         iconColor="text-purple-400"
       />
@@ -133,13 +128,76 @@ function StatsWidget() {
   )
 }
 
+function EmptyWidget({ message }: { message: string }) {
+  return (
+    <div className="flex-1 flex items-center justify-center">
+      <p className="text-sm text-gray-500">{message}</p>
+    </div>
+  )
+}
+
 // ─── Widget: Current Matchup ──────────────────────────────────────────────────
 
 function MatchupWidget() {
-  const week = useNflWeek()
-  const matchup = dummyMatchups[0]
-  const diff = matchup.homeScore - matchup.awayScore
+  const nflWeek = useNflWeek()
+  const { currentTeam } = useCurrentTeam()
+  const [data, setData] = useState<FantasyMatchups | null>(null)
+  const [loading, setLoading] = useState(false)
+  // Only native leagues have a schedule; the endpoint 404s for imported ones.
+  const leagueId = currentTeam && !currentTeam.isImported ? currentTeam.leagueId : null
+
+  useEffect(() => {
+    if (leagueId == null) {
+      setData(null)
+      return
+    }
+    let cancelled = false
+    setLoading(true)
+    getLeagueMatchups(leagueId).then((result) => {
+      if (cancelled) return
+      setData(result)
+      setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [leagueId])
+
+  const week = data?.week ?? nflWeek
+  const game = data?.matchups.find(
+    (m) => m.homeTeamId === currentTeam?.teamId || m.awayTeamId === currentTeam?.teamId,
+  )
+
+  if (!currentTeam || currentTeam.isImported || !game) {
+    const message = !currentTeam
+      ? 'No team selected'
+      : currentTeam.isImported
+        ? "Matchups aren't available for imported leagues"
+        : loading
+          ? 'Loading…'
+          : 'No matchup this week'
+    return (
+      <div className="h-full flex flex-col">
+        <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-4 flex items-center gap-2">
+          <Activity size={14} />
+          Week {week} Matchup
+        </h3>
+        <EmptyWidget message={message} />
+      </div>
+    )
+  }
+
+  // Shown from the current team's side, whichever slot it holds.
+  const isHome = game.homeTeamId === currentTeam.teamId
+  const matchup = {
+    myTeam: isHome ? game.homeTeamName : game.awayTeamName,
+    myScore: Number((isHome ? game.homePoints : game.awayPoints) ?? 0),
+    oppTeam: isHome ? game.awayTeamName : game.homeTeamName,
+    oppScore: Number((isHome ? game.awayPoints : game.homePoints) ?? 0),
+  }
+  // Points only exist once the week is settled; there is no live scoring.
+  const settled = game.settledAt != null
+  const diff = matchup.myScore - matchup.oppScore
   const isWinning = diff > 0
+  const total = matchup.myScore + matchup.oppScore
 
   return (
     <div className="h-full flex flex-col">
@@ -153,33 +211,39 @@ function MatchupWidget() {
         <div className="flex items-center justify-between mb-6">
           <div className="text-center flex-1">
             <div className="w-12 h-12 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-lg mx-auto mb-2">
-              {matchup.homeOwner.charAt(0)}
+              {matchup.myTeam.charAt(0)}
             </div>
-            <p className="text-xs text-gray-400 mb-1">{matchup.homeOwner}</p>
-            <p className="text-sm font-semibold text-white truncate">{matchup.homeTeam}</p>
+            <p className="text-xs text-gray-400 mb-1">You</p>
+            <p className="text-sm font-semibold text-white truncate">{matchup.myTeam}</p>
           </div>
 
           <div className="text-center px-4">
             <div className="flex items-center gap-3">
-              <span className={`text-3xl font-black ${isWinning ? 'text-green-400' : 'text-red-400'}`}>
-                {matchup.homeScore.toFixed(1)}
+              <span className={`text-3xl font-black ${!settled ? 'text-gray-300' : isWinning ? 'text-green-400' : 'text-red-400'}`}>
+                {settled ? matchup.myScore.toFixed(1) : '—'}
               </span>
               <span className="text-gray-500 font-bold">vs</span>
               <span className="text-3xl font-black text-gray-300">
-                {matchup.awayScore.toFixed(1)}
+                {settled ? matchup.oppScore.toFixed(1) : '—'}
               </span>
             </div>
-            <span className={`text-xs font-bold mt-1 block ${isWinning ? 'text-green-400' : 'text-red-400'}`}>
-              {isWinning ? `Winning by ${diff.toFixed(1)}` : `Losing by ${Math.abs(diff).toFixed(1)}`}
+            <span className={`text-xs font-bold mt-1 block ${!settled ? 'text-gray-500' : isWinning ? 'text-green-400' : 'text-red-400'}`}>
+              {!settled
+                ? 'Scored when the week settles'
+                : diff === 0
+                  ? 'Tied'
+                  : isWinning
+                    ? `Won by ${diff.toFixed(1)}`
+                    : `Lost by ${Math.abs(diff).toFixed(1)}`}
             </span>
           </div>
 
           <div className="text-center flex-1">
             <div className="w-12 h-12 rounded-full bg-orange-600 flex items-center justify-center text-white font-bold text-lg mx-auto mb-2">
-              {matchup.awayOwner.charAt(0)}
+              {matchup.oppTeam.charAt(0)}
             </div>
-            <p className="text-xs text-gray-400 mb-1">{matchup.awayOwner}</p>
-            <p className="text-sm font-semibold text-white truncate">{matchup.awayTeam}</p>
+            <p className="text-xs text-gray-400 mb-1">Opponent</p>
+            <p className="text-sm font-semibold text-white truncate">{matchup.oppTeam}</p>
           </div>
         </div>
 
@@ -188,7 +252,7 @@ function MatchupWidget() {
           <div
             className="absolute left-0 top-0 h-full bg-green-500 rounded-full transition-all"
             style={{
-              width: `${(matchup.homeScore / (matchup.homeScore + matchup.awayScore)) * 100}%`,
+              width: `${total > 0 ? (matchup.myScore / total) * 100 : 50}%`,
             }}
           />
         </div>
@@ -207,55 +271,64 @@ function MatchupWidget() {
 // ─── Widget: Standings ────────────────────────────────────────────────────────
 
 function StandingsWidget() {
+  const { currentTeam } = useCurrentTeam()
+  // Already in standings order, so rank is position.
+  const { teams: standings, loading } = useLeagueTeams(currentTeam?.leagueId ?? null)
+
   return (
     <div className="h-full flex flex-col">
       <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3 flex items-center gap-2">
         <Trophy size={14} />
         League Standings
       </h3>
-      <div className="flex-1 overflow-y-auto">
-        <table className="w-full text-xs">
-          <thead>
-            <tr className="text-gray-500 border-b border-gray-700">
-              <th className="text-left pb-2 font-medium">#</th>
-              <th className="text-left pb-2 font-medium">Team</th>
-              <th className="text-center pb-2 font-medium">W-L</th>
-              <th className="text-right pb-2 font-medium">PF</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-800">
-            {dummyStandings.map((team) => {
-              const isMe = team.owner === 'You'
-              return (
-                <tr
-                  key={team.rank}
-                  className={`${isMe ? 'bg-green-500/10' : ''} hover:bg-gray-700/50 transition-colors`}
-                >
-                  <td className="py-2 pr-2">
-                    <span className={`font-bold ${team.rank <= 3 ? 'text-yellow-400' : 'text-gray-400'}`}>
-                      {team.rank}
-                    </span>
-                  </td>
-                  <td className="py-2">
-                    <div>
-                      <p className={`font-semibold truncate ${isMe ? 'text-green-400' : 'text-white'}`}>
-                        {isMe ? `★ ${team.teamName}` : team.teamName}
-                      </p>
-                      <p className="text-gray-500">{team.owner}</p>
-                    </div>
-                  </td>
-                  <td className="py-2 text-center text-gray-300">
-                    {team.wins}-{team.losses}
-                  </td>
-                  <td className="py-2 text-right text-gray-300">
-                    {team.pointsFor.toFixed(0)}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+      {standings.length === 0 ? (
+        <EmptyWidget message={!currentTeam ? 'No team selected' : loading ? 'Loading…' : 'No standings available'} />
+      ) : (
+        <div className="flex-1 overflow-y-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-gray-500 border-b border-gray-700">
+                <th className="text-left pb-2 font-medium">#</th>
+                <th className="text-left pb-2 font-medium">Team</th>
+                <th className="text-center pb-2 font-medium">W-L</th>
+                <th className="text-right pb-2 font-medium">PF</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-800">
+              {standings.map((team, i) => {
+                const rank = i + 1
+                const isMe = team.userTeamId === currentTeam?.teamId
+                return (
+                  <tr
+                    key={team.userTeamId}
+                    className={`${isMe ? 'bg-green-500/10' : ''} hover:bg-gray-700/50 transition-colors`}
+                  >
+                    <td className="py-2 pr-2">
+                      <span className={`font-bold ${rank <= 3 ? 'text-yellow-400' : 'text-gray-400'}`}>
+                        {rank}
+                      </span>
+                    </td>
+                    <td className="py-2">
+                      <div>
+                        <p className={`font-semibold truncate ${isMe ? 'text-green-400' : 'text-white'}`}>
+                          {isMe ? `★ ${team.teamName}` : team.teamName}
+                        </p>
+                        <p className="text-gray-500">{team.ownerName}</p>
+                      </div>
+                    </td>
+                    <td className="py-2 text-center text-gray-300">
+                      {team.wins}-{team.losses}
+                    </td>
+                    <td className="py-2 text-right text-gray-300">
+                      {team.totPoints.toFixed(0)}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }
@@ -264,7 +337,7 @@ function StandingsWidget() {
 
 function TopPerformersWidget() {
   const currentWeek = useNflWeek()
-  const [performers, setPerformers] = useState<Array<TopPerformer>>(dummyTopPerformers)
+  const [performers, setPerformers] = useState<Array<TopPerformer>>([])
   const [week, setWeek] = useState(currentWeek)
   const [loading, setLoading] = useState(false)
   // The live week lands a tick after the calendar estimate, so the widget has to
@@ -286,18 +359,17 @@ function TopPerformersWidget() {
     setLoading(true)
     getWeeklyTopFive(week).then((results) => {
       if (cancelled) return
-      if (results.length > 0) {
-        setPerformers(
-          results.map((r, i) => ({
-            rank: i + 1,
-            playerName: r.fullName,
-            position: r.position,
-            teamKey: r.team,
-            points: Number(r.fantasyPoints),
-            headshotUrl: '',
-          })),
-        )
-      }
+      // Replace even when empty, so a week without stats doesn't keep the last week's list.
+      setPerformers(
+        results.map((r, i) => ({
+          rank: i + 1,
+          playerName: r.fullName,
+          position: r.position,
+          teamKey: r.team,
+          points: Number(r.fantasyPoints),
+          headshotUrl: r.headshotUrl ?? '',
+        })),
+      )
       setLoading(false)
     })
     return () => { cancelled = true }
@@ -326,24 +398,28 @@ function TopPerformersWidget() {
           </button>
         </div>
       </h3>
-      <div className="flex-1 overflow-y-auto space-y-2">
-        {performers.map((p) => (
-          <div key={p.rank} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700/50 transition-colors">
-            <span className={`text-xs font-bold w-4 ${p.rank === 1 ? 'text-yellow-400' : 'text-gray-500'}`}>
-              {p.rank}
-            </span>
-            <PlayerHeadshot src={p.headshotUrl} alt={p.playerName} size={36} />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-white truncate">{p.playerName}</p>
-              <div className="flex items-center gap-1 mt-0.5">
-                <PositionBadge position={p.position} />
-                <TeamBadge teamKey={p.teamKey} />
+      {performers.length === 0 ? (
+        <EmptyWidget message={loading ? 'Loading…' : `No stats for week ${week}`} />
+      ) : (
+        <div className="flex-1 overflow-y-auto space-y-2">
+          {performers.map((p) => (
+            <div key={p.rank} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700/50 transition-colors">
+              <span className={`text-xs font-bold w-4 ${p.rank === 1 ? 'text-yellow-400' : 'text-gray-500'}`}>
+                {p.rank}
+              </span>
+              <PlayerHeadshot src={p.headshotUrl} alt={p.playerName} size={36} />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-white truncate">{p.playerName}</p>
+                <div className="flex items-center gap-1 mt-0.5">
+                  <PositionBadge position={p.position} />
+                  <TeamBadge teamKey={p.teamKey} />
+                </div>
               </div>
+              <span className="text-sm font-bold text-green-400 flex-shrink-0">{p.points.toFixed(1)}</span>
             </div>
-            <span className="text-sm font-bold text-green-400 flex-shrink-0">{p.points.toFixed(1)}</span>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -352,12 +428,14 @@ function TopPerformersWidget() {
 
 function MyLineupWidget() {
   const { user } = useAuth()
-  const { currentTeamId } = useCurrentTeam()
+  const { currentTeam, currentTeamId } = useCurrentTeam()
   const { players, loading } = useTeamRoster(currentTeamId)
 
-  // The widget only shows who's starting, per the flag on the roster row.
-  // (My Team re-derives slots by position instead — see `assignSlots` there.)
-  const starters = players.filter((p) => p.isStarter)
+  // Only who's starting, per the flag on the roster row, labelled with the
+  // league's slots the same way My Team does.
+  const starters = assignSlots(players, currentTeam?.rosterConfig ?? DEFAULT_ROSTER_CONFIG).filter(
+    (p) => p.isStarter,
+  )
 
   return (
     <div className="h-full flex flex-col">
@@ -429,46 +507,82 @@ function MyLineupWidget() {
 
 // ─── Widget: Recent Transactions ─────────────────────────────────────────────
 
-const txTypeConfig = {
-  add: { icon: Plus, color: 'text-green-400 bg-green-400/10', label: 'Added' },
-  drop: { icon: Minus, color: 'text-red-400 bg-red-400/10', label: 'Dropped' },
-  trade: { icon: ArrowLeftRight, color: 'text-blue-400 bg-blue-400/10', label: 'Traded' },
-}
-
 function TransactionsWidget() {
+  const { currentTeam } = useCurrentTeam()
+  const [trades, setTrades] = useState<Array<Trade>>([])
+  const [loading, setLoading] = useState(false)
+  // Trades are the only roster moves the API records, and only native leagues have them.
+  const leagueId = currentTeam && !currentTeam.isImported ? currentTeam.leagueId : null
+
+  useEffect(() => {
+    if (leagueId == null) {
+      setTrades([])
+      return
+    }
+    let cancelled = false
+    setLoading(true)
+    getLeagueTrades(leagueId, 'ACCEPTED', 10).then((result) => {
+      if (cancelled) return
+      setTrades(result)
+      setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [leagueId])
+
+  // One row per player or defense that changed hands.
+  const transactions = trades.flatMap((trade) =>
+    trade.items.map((item) => ({
+      id: `${trade.tradeId}-${item.playerId ?? item.defId}`,
+      playerName: item.name,
+      position: item.position,
+      toTeam: item.fromTeamId === trade.proposerTeamId ? trade.recipientTeamName : trade.proposerTeamName,
+      timestamp: trade.respondedAt ?? trade.createdAt,
+    })),
+  )
+  const emptyMessage = !currentTeam
+    ? 'No team selected'
+    : currentTeam.isImported
+      ? "Moves aren't tracked for imported leagues"
+      : loading
+        ? 'Loading…'
+        : 'No recent moves'
+
   return (
     <div className="h-full flex flex-col">
       <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3 flex items-center gap-2">
         <RefreshCw size={14} />
         Recent Moves
       </h3>
-      <div className="flex-1 overflow-y-auto space-y-2">
-        {dummyTransactions.map((tx) => {
-          const { icon: TxIcon, color, label } = txTypeConfig[tx.type]
-          const date = new Date(tx.timestamp)
-          return (
-            <div key={tx.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700/50 transition-colors">
-              <div className={`p-1.5 rounded-md flex-shrink-0 ${color}`} title={label}>
-                <TxIcon size={12} />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-white truncate">
-                  {label} · {tx.playerName}
-                </p>
-                <div className="flex items-center gap-1">
-                  <PositionBadge position={tx.position} />
-                  <TeamBadge teamKey={tx.teamKey} />
+      {transactions.length === 0 ? (
+        <EmptyWidget message={emptyMessage} />
+      ) : (
+        <div className="flex-1 overflow-y-auto space-y-2">
+          {transactions.map((tx) => {
+            const date = new Date(tx.timestamp)
+            return (
+              <div key={tx.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700/50 transition-colors">
+                <div className="p-1.5 rounded-md flex-shrink-0 text-blue-400 bg-blue-400/10" title="Traded">
+                  <ArrowLeftRight size={12} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-white truncate">
+                    Traded · {tx.playerName}
+                  </p>
+                  <div className="flex items-center gap-1 min-w-0">
+                    <PositionBadge position={tx.position} />
+                    <span className="text-xs text-gray-500 truncate">to {tx.toTeam}</span>
+                  </div>
+                </div>
+                <div className="text-right flex-shrink-0">
+                  <p className="text-xs text-gray-500">
+                    {date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                  </p>
                 </div>
               </div>
-              <div className="text-right flex-shrink-0">
-                <p className="text-xs text-gray-500">
-                  {date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                </p>
-              </div>
-            </div>
-          )
-        })}
-      </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
@@ -483,6 +597,9 @@ const categoryColors = {
 // ─── Widget: News Feed ────────────────────────────────────────────────────────
 
 function NewsFeedWidget() {
+  // No news endpoint yet.
+  const news: Array<NewsArticle> = []
+
   return (
     <div className="h-full flex flex-col">
       <div className="flex items-center justify-between mb-3">
@@ -497,21 +614,25 @@ function NewsFeedWidget() {
           All <ArrowRight size={12} />
         </Link>
       </div>
-      <div className="flex-1 overflow-y-auto space-y-3">
-        {dummyNews.slice(0, 4).map((article) => (
-          <div key={article.id} className="p-2 rounded-lg hover:bg-gray-700/50 transition-colors cursor-pointer">
-            <div className="flex items-center gap-1.5 mb-1">
-              <span className={`text-xs font-semibold px-1.5 py-0.5 rounded capitalize ${categoryColors[article.category]}`}>
-                {article.category}
-              </span>
+      {news.length === 0 ? (
+        <EmptyWidget message="No news available" />
+      ) : (
+        <div className="flex-1 overflow-y-auto space-y-3">
+          {news.slice(0, 4).map((article) => (
+            <div key={article.id} className="p-2 rounded-lg hover:bg-gray-700/50 transition-colors cursor-pointer">
+              <div className="flex items-center gap-1.5 mb-1">
+                <span className={`text-xs font-semibold px-1.5 py-0.5 rounded capitalize ${categoryColors[article.category]}`}>
+                  {article.category}
+                </span>
+              </div>
+              <p className="text-xs font-semibold text-white leading-snug line-clamp-2">
+                {article.title}
+              </p>
+              <p className="text-xs text-gray-500 mt-1">{article.source}</p>
             </div>
-            <p className="text-xs font-semibold text-white leading-snug line-clamp-2">
-              {article.title}
-            </p>
-            <p className="text-xs text-gray-500 mt-1">{article.source}</p>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

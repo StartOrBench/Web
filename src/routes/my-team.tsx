@@ -26,6 +26,13 @@ import { useAuth } from '@/context/AuthContext'
 import { useCurrentTeam } from '@/context/TeamContext'
 import { saveFantasyLineup } from '@/lib/api'
 import {
+  DEFAULT_ROSTER_CONFIG,
+  assignSlots,
+  optimizeLineup,
+  slotPositions,
+  starterSlots,
+} from '@/lib/lineupSlots'
+import {
   clearLineupDraft,
   readLineupDraft,
   writeLineupDraft,
@@ -36,29 +43,10 @@ export const Route = createFileRoute('/my-team')({
 })
 
 // ─── Slot definitions ─────────────────────────────────────────────────────────
+// Starter slots and bench size come from the league's roster config (see
+// `@/lib/lineupSlots`); IR is a single slot, shown for native leagues only.
 
-const STARTER_SLOTS = ['QB', 'RB1', 'RB2', 'WR1', 'WR2', 'TE', 'FLEX', 'K', 'DEF']
-const BENCH_SLOTS = ['BN', 'BN', 'BN', 'BN']
 const IR_SLOTS = ['IR']
-
-const slotToPositions: Record<string, Array<string>> = {
-  QB: ['QB'],
-  RB1: ['RB'],
-  RB2: ['RB'],
-  WR1: ['WR'],
-  WR2: ['WR'],
-  TE: ['TE'],
-  FLEX: ['RB', 'WR', 'TE'],
-  K: ['K'],
-  DEF: ['DEF'],
-  BN: ['QB', 'RB', 'WR', 'TE', 'K', 'DEF', 'OL', 'DL', 'LB', 'DB'],
-  IR: ['QB', 'RB', 'WR', 'TE', 'K', 'DEF', 'OL', 'DL', 'LB', 'DB'],
-}
-
-function canFit(playerPosition: string, slot: string): boolean {
-  const allowed = slotToPositions[slot] ?? []
-  return allowed.includes(playerPosition)
-}
 
 // ─── Player Card ──────────────────────────────────────────────────────────────
 
@@ -204,97 +192,6 @@ function RosterSlot({
 
 // ─── My Team Page ─────────────────────────────────────────────────────────────
 
-// Slot-assignment heuristic: pick the best matching starter slot for a player
-const STARTER_SLOT_ORDER: Array<{ slot: string; positions: Array<string> }> = [
-  { slot: 'QB',   positions: ['QB'] },
-  { slot: 'RB1',  positions: ['RB'] },
-  { slot: 'RB2',  positions: ['RB'] },
-  { slot: 'WR1',  positions: ['WR'] },
-  { slot: 'WR2',  positions: ['WR'] },
-  { slot: 'TE',   positions: ['TE'] },
-  { slot: 'FLEX', positions: ['RB', 'WR', 'TE'] },
-  { slot: 'K',    positions: ['K'] },
-  { slot: 'DEF',  positions: ['DEF'] },
-]
-
-/**
- * Picks an exact display slot (RB1 vs RB2, etc.) for each player, but — unlike
- * a from-scratch lineup optimizer — who actually starts is decided by the
- * server's `isStarter` flag, not by this function. The backend has no concept
- * of "RB1" vs "RB2", only a boolean per roster row, so a label still has to be
- * invented for display; it just can't be allowed to change who the user
- * actually has starting; that's exactly the value `saveLineup` would read back
- * off `roster` and write to the backend, so disagreeing with the server here
- * would mean clicking Save silently changes the real lineup.
- */
-function assignSlots(players: Array<MyTeamPlayer>): Array<MyTeamPlayer> {
-  const usedSlots = new Set<string>()
-  const starters: Array<MyTeamPlayer> = []
-  const bench: Array<MyTeamPlayer> = []
-
-  for (const player of players.filter((p) => p.isStarter)) {
-    let assigned = false
-    for (const { slot, positions } of STARTER_SLOT_ORDER) {
-      if (!usedSlots.has(slot) && positions.includes(player.position)) {
-        usedSlots.add(slot)
-        starters.push({ ...player, slot })
-        assigned = true
-        break
-      }
-    }
-    // A real starter who doesn't fit any open slot (stale data from a roster
-    // config change, say) is the one case this function does override — into
-    // a safe, visible bench spot rather than an exact slot it can't back up.
-    if (!assigned) bench.push({ ...player, slot: 'BN', isStarter: false })
-  }
-
-  for (const player of players.filter((p) => !p.isStarter)) {
-    bench.push({ ...player, slot: 'BN' })
-  }
-
-  return [...starters, ...bench]
-}
-
-// Which positions can fill each starter slot, in fill order. The exact-position
-// slots (QB, RB1/RB2, WR1/WR2, TE, K, DEF) are listed before FLEX on purpose:
-// they have no flexibility, so they must claim their best-available player
-// first — FLEX then gets the single best player left over from RB/WR/TE. That
-// ordering is what makes the greedy pick below optimal, not just a heuristic.
-const OPTIMIZE_SLOT_ORDER: Array<{ slot: string; positions: Array<string> }> = [
-  { slot: 'QB', positions: ['QB'] },
-  { slot: 'RB1', positions: ['RB'] },
-  { slot: 'RB2', positions: ['RB'] },
-  { slot: 'WR1', positions: ['WR'] },
-  { slot: 'WR2', positions: ['WR'] },
-  { slot: 'TE', positions: ['TE'] },
-  { slot: 'K', positions: ['K'] },
-  { slot: 'DEF', positions: ['DEF'] },
-  { slot: 'FLEX', positions: ['RB', 'WR', 'TE'] },
-]
-
-/**
- * Reassigns `players` (any players available to start — i.e. not already on
- * IR) to starter slots so total projected points is maximized, benching
- * everyone else. Players are consumed highest-projected-first within each
- * slot's eligible positions, which is optimal for this slot layout (see
- * `OPTIMIZE_SLOT_ORDER`): fixed-position slots take their best player before
- * FLEX gets a chance at it, so FLEX only ever sees genuine leftovers.
- */
-function optimizeLineup(players: Array<MyTeamPlayer>): Array<MyTeamPlayer> {
-  const remaining = [...players].sort((a, b) => b.projectedPoints - a.projectedPoints)
-  const starters: Array<MyTeamPlayer> = []
-
-  for (const { slot, positions } of OPTIMIZE_SLOT_ORDER) {
-    const idx = remaining.findIndex((p) => positions.includes(p.position))
-    if (idx === -1) continue
-    const [player] = remaining.splice(idx, 1)
-    starters.push({ ...player, slot, isStarter: true })
-  }
-
-  const bench = remaining.map((p) => ({ ...p, slot: 'BN', isStarter: false }))
-  return [...starters, ...bench]
-}
-
 // ─── Lineup saving ────────────────────────────────────────────────────────────
 // A user's roster can span more than one fantasy team (`rosterId`), but the
 // save endpoint is per-team (`PUT /fantasy/rosters/{teamId}/lineup`, taking that
@@ -338,13 +235,19 @@ function sameLineup(a: TeamLineup | undefined, b: TeamLineup | undefined): boole
  * A non-bench/IR slot can only be held by one player, so if the roster
  * changed underneath the draft (a trade, a drop) and two players now claim
  * the same starter slot, the later one benches instead of silently
- * disappearing from `slotToPlayer`.
+ * disappearing from `slotToPlayer`. Likewise a slot the league's layout no
+ * longer has (a draft saved before the layout was imported).
  */
-function applyLineupDraft(base: Array<MyTeamPlayer>, draft: LineupDraft): Array<MyTeamPlayer> {
+function applyLineupDraft(
+  base: Array<MyTeamPlayer>,
+  draft: LineupDraft,
+  validSlots: Set<string>,
+): Array<MyTeamPlayer> {
   const claimedSlots = new Set<string>()
   return base.map((p) => {
     const entry = draft[p.id]
     if (!entry) return p
+    if (entry.slot !== 'BN' && !validSlots.has(entry.slot)) return { ...p, slot: 'BN', isStarter: false }
 
     const isUniqueSlot = entry.slot !== 'BN' && entry.slot !== 'IR'
     if (isUniqueSlot) {
@@ -379,6 +282,11 @@ function MyTeamPage() {
     return [...teamIds].filter((id) => !sameLineup(savedByTeam.get(id), currentByTeam.get(id)))
   }, [savedByTeam, currentByTeam])
   const isImported = currentTeam?.isImported ?? false
+  const rosterConfig = currentTeam?.rosterConfig ?? DEFAULT_ROSTER_CONFIG
+  const slots = useMemo(() => starterSlots(rosterConfig), [rosterConfig])
+  // Imported leagues don't say who's on IR or taxi, so those players are just
+  // non-starters on the bench there, and the IR section is hidden.
+  const showIr = !isImported
   const lockedChangedTeamIds = isImported ? changedTeamIds : []
   const savableChangedTeamIds = isImported ? [] : changedTeamIds
   const isDirty = savableChangedTeamIds.length > 0
@@ -402,11 +310,12 @@ function MyTeamPage() {
   // scoped per team, so switching teams never applies one team's edits onto
   // another's roster.
   useEffect(() => {
-    const base = assignSlots(players)
+    const base = assignSlots(players, rosterConfig)
     const draft = user?.id && currentTeamId ? readLineupDraft(user.id, currentTeamId) : null
-    setRoster(draft ? applyLineupDraft(base, draft) : base)
+    const validSlots = new Set([...slots.map((s) => s.key), ...(showIr ? IR_SLOTS : [])])
+    setRoster(draft ? applyLineupDraft(base, draft, validSlots) : base)
     setSelectedPlayer(null)
-  }, [players, user?.id, currentTeamId])
+  }, [players, user?.id, currentTeamId, rosterConfig, slots, showIr])
 
   // Mirrors the current lineup to localStorage while it differs from the
   // server's version, and clears it once it doesn't — whether because of a
@@ -432,10 +341,14 @@ function MyTeamPage() {
     slotToPlayer[player.slot] = player
   }
 
-  // Bench players
+  // Bench players: every one of them gets a row, with empty rows up to the
+  // league's bench size so there's somewhere to drag a starter to.
   const benchPlayers = roster.filter((p) => p.slot === 'BN')
-  BENCH_SLOTS.forEach((_, i) => {
-    const key = `BN_${i}`
+  const benchKeys = Array.from(
+    { length: Math.max(benchPlayers.length, rosterConfig.benchSize) },
+    (_, i) => `BN_${i}`,
+  )
+  benchKeys.forEach((key, i) => {
     slotToPlayer[key] = benchPlayers[i]
   })
 
@@ -479,7 +392,7 @@ function MyTeamPage() {
     const targetSlotType = targetSlotKey.startsWith('BN_') ? 'BN' : targetSlotKey
 
     // Validate position eligibility
-    if (!canFit(sourcePlayer.position, targetSlotType)) return
+    if (!slotPositions(slots, targetSlotType).includes(sourcePlayer.position)) return
 
     const targetPlayer = slotToPlayer[targetSlotKey]
 
@@ -515,7 +428,7 @@ function MyTeamPage() {
   // Undo any drag-and-drop edits by re-slotting the roster as it came back
   // from the API, rather than emptying the page.
   const resetRoster = () => {
-    setRoster(assignSlots(players))
+    setRoster(assignSlots(players, rosterConfig))
     setSelectedPlayer(null)
     setSaveError(null)
   }
@@ -527,7 +440,7 @@ function MyTeamPage() {
     setRoster((prev) => {
       const reservedPlayers = prev.filter((p) => p.slot === 'IR')
       const available = prev.filter((p) => p.slot !== 'IR')
-      return [...optimizeLineup(available), ...reservedPlayers]
+      return [...optimizeLineup(available, rosterConfig), ...reservedPlayers]
     })
   }
 
@@ -685,13 +598,13 @@ function MyTeamPage() {
                 </span>
               </div>
               <div className="space-y-2">
-                {STARTER_SLOTS.map((slot) => {
-                  const p = slotToPlayer[slot]
+                {slots.map(({ key }) => {
+                  const p = slotToPlayer[key]
                   return (
                     <RosterSlot
-                      key={slot}
-                      slotLabel={slot}
-                      slotKey={slot}
+                      key={key}
+                      slotLabel={key}
+                      slotKey={key}
                       player={p}
                       trends={trends}
                       trendsLoading={trendsLoading}
@@ -713,8 +626,7 @@ function MyTeamPage() {
             <div className="mb-6">
               <h2 className="text-sm font-bold text-gray-300 uppercase tracking-wide mb-3">Bench</h2>
               <div className="space-y-2">
-                {BENCH_SLOTS.map((_, i) => {
-                  const key = `BN_${i}`
+                {benchKeys.map((key) => {
                   const p = slotToPlayer[key]
                   return (
                     <RosterSlot
@@ -739,34 +651,36 @@ function MyTeamPage() {
             </div>
 
             {/* IR */}
-            <div>
-              <h2 className="text-sm font-bold text-gray-300 uppercase tracking-wide mb-3">
-                Injured Reserve
-              </h2>
-              <div className="space-y-2">
-                {IR_SLOTS.map((slot) => {
-                  const p = slotToPlayer[slot]
-                  return (
-                    <RosterSlot
-                      key={slot}
-                      slotLabel="IR"
-                      slotKey={slot}
-                      player={p}
-                      trends={trends}
-                      trendsLoading={trendsLoading}
-                      draggingId={draggingId}
-                      dragOverSlot={dragOverSlot}
-                      onDragStart={handleDragStart}
-                      onDragEnd={handleDragEnd}
-                      onDragOver={handleDragOver}
-                      onDragLeave={handleDragLeave}
-                      onDrop={handleDrop}
-                      onClick={openCard}
-                    />
-                  )
-                })}
+            {showIr && (
+              <div>
+                <h2 className="text-sm font-bold text-gray-300 uppercase tracking-wide mb-3">
+                  Injured Reserve
+                </h2>
+                <div className="space-y-2">
+                  {IR_SLOTS.map((slot) => {
+                    const p = slotToPlayer[slot]
+                    return (
+                      <RosterSlot
+                        key={slot}
+                        slotLabel="IR"
+                        slotKey={slot}
+                        player={p}
+                        trends={trends}
+                        trendsLoading={trendsLoading}
+                        draggingId={draggingId}
+                        dragOverSlot={dragOverSlot}
+                        onDragStart={handleDragStart}
+                        onDragEnd={handleDragEnd}
+                        onDragOver={handleDragOver}
+                        onDragLeave={handleDragLeave}
+                        onDrop={handleDrop}
+                        onClick={openCard}
+                      />
+                    )
+                  })}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Legend */}
             <div className="mt-6 p-4 bg-gray-900 rounded-xl border border-gray-800">

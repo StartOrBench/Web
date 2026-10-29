@@ -61,9 +61,10 @@ export default function PlayerHeadshot({
   className = '',
   placeholderClassName = '',
 }: PlayerHeadshotProps) {
-  const [failed, setFailed] = useState(false)
+  // Tracks the src that failed, so a reused instance retries when handed a new src.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
 
-  if (!src || failed) {
+  if (!src || failedSrc === src) {
     return <InitialsAvatar name={alt} size={size} className={className} />
   }
 
@@ -77,7 +78,7 @@ export default function PlayerHeadshot({
       className={`object-cover rounded-full ${className}`}
       placeholderSrc=""
       wrapperClassName={`flex-shrink-0 ${placeholderClassName}`}
-      onError={() => setFailed(true)}
+      onError={() => setFailedSrc(src)}
     />
   )
 }

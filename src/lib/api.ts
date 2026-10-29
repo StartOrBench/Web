@@ -238,6 +238,7 @@ export interface NflWeeklyLeader {
   avgFantasyPoints: number
   totalFantasyPoints: number
   prevWeekPoints: number
+  headshotUrl: string | null
 }
 
 // ─── Weekly points trend ──────────────────────────────────────────────────────
@@ -371,15 +372,29 @@ export interface NflPlayerSeasonStats {
 
 // ─── Fantasy Leagues ──────────────────────────────────────────────────────────
 
+/** Starter slot counts and bench size, from `leagueRules.roster` (the backend's `RosterConfig`). */
+export interface RosterConfig {
+  qb: number
+  rb: number
+  wr: number
+  te: number
+  flex: number // RB/WR/TE
+  superflex: number // QB/RB/WR/TE
+  k: number
+  def: number
+  maxRosterSize: number
+  benchSize: number
+}
+
 export interface FantasyLeague {
   leagueId: number
   externalId: number | null
-  provider: string | null // e.g. 'SLEEPER'; null for natively-created leagues
+  provider: string | null // e.g. 'sleeper'; 'SOB' for natively-created leagues
   season: number
   leagueName: string
   rosterSize: number
   numTeams: number
-  leagueRules: unknown | null // shape varies by provider — not parsed client-side yet
+  leagueRules: unknown | null // `{ roster?: RosterConfig, ... }`; `{}` for an import that predates slot layouts
   draftId: number | null
   createdAt: string | null
   updatedAt: string | null
@@ -479,6 +494,7 @@ export interface FantasyRosterEntry {
   createdAt: string | null
   updatedAt: string | null
   teamAbbr: string | null
+  logoUrl: string | null
 }
 
 // ─── Player endpoints ─────────────────────────────────────────────────────────
@@ -553,6 +569,51 @@ export async function getActivePlayersByPositionPaged(
     return res.json()
   } catch (err) {
     console.error('getActivePlayersByPositionPaged error:', err)
+    return []
+  }
+}
+
+/** A team defense — what `fantasy_rosters.def_id` points at. */
+export interface NflDefense {
+  defId: string
+  teamAbbr: string
+  teamName: string
+}
+
+/** GET /defenses — every team defense */
+export async function getDefenses(): Promise<Array<NflDefense>> {
+  try {
+    const res = await apiFetch('/defenses')
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getDefenses error:', err)
+    return []
+  }
+}
+
+/**
+ * One player's (or defense's) current regular-season line, PPR with kickers
+ * computed — the same numbers `NflPlayerSummary` carries from search. Exactly
+ * one id is set; a defense has no projection.
+ */
+export interface SeasonFantasySummary {
+  playerId: string | null
+  defId: string | null
+  avgFantasyPoints: number | null
+  totalFantasyPoints: number | null
+  projectedPoints: number | null
+  previousWeekPoints: number | null
+}
+
+/** GET /stats/season/fantasySummaries — every fantasy-position player's and defense's line */
+export async function getSeasonFantasySummaries(): Promise<Array<SeasonFantasySummary>> {
+  try {
+    const res = await apiFetch('/stats/season/fantasySummaries')
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getSeasonFantasySummaries error:', err)
     return []
   }
 }
@@ -818,6 +879,98 @@ export async function getFantasyTeamsByUser(userId: string): Promise<Array<Fanta
   }
 }
 
+/** GET /fantasy/teams?leagueId={leagueId} — every team in the league, in standings order */
+export async function getFantasyTeamsByLeague(leagueId: number): Promise<Array<FantasyTeamInfo>> {
+  try {
+    const res = await apiFetch(`/fantasy/teams?leagueId=${leagueId}`)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getFantasyTeamsByLeague error:', err)
+    return []
+  }
+}
+
+// ─── Fantasy Season (native leagues only) ─────────────────────────────────────
+
+/** One game of a league week. Points are null until the week is settled; result is P, H, A or T. */
+export interface FantasyMatchup {
+  matchupId: number
+  homeTeamId: string
+  homeTeamName: string
+  awayTeamId: string
+  awayTeamName: string
+  homePoints: number | null
+  awayPoints: number | null
+  result: 'P' | 'H' | 'A' | 'T'
+  settledAt: string | null
+}
+
+export interface FantasyMatchups {
+  leagueId: number
+  week: number | null
+  matchups: Array<FantasyMatchup>
+}
+
+/** GET /fantasy/leagues/{leagueId}/matchups — the league's current week; 404 for imported leagues */
+export async function getLeagueMatchups(leagueId: number): Promise<FantasyMatchups | null> {
+  try {
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/matchups`)
+    if (res.status === 404) return null
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getLeagueMatchups error:', err)
+    return null
+  }
+}
+
+// ─── Fantasy Trades (native leagues only) ─────────────────────────────────────
+
+export type TradeStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED' | 'REVERSED' | 'EXPIRED'
+
+/** One player or defense in a trade, and the team that gives it up. */
+export interface TradeItem {
+  fromTeamId: string
+  playerId: string | null
+  defId: string | null
+  name: string
+  position: string
+}
+
+export interface Trade {
+  tradeId: string
+  leagueId: number
+  proposerTeamId: string
+  proposerTeamName: string
+  recipientTeamId: string
+  recipientTeamName: string
+  status: TradeStatus
+  message: string | null
+  createdAt: string
+  respondedAt: string | null
+  reversedAt: string | null
+  items: Array<TradeItem>
+}
+
+/** GET /fantasy/leagues/{leagueId}/trades?status=&size= — newest first */
+export async function getLeagueTrades(
+  leagueId: number,
+  status?: TradeStatus,
+  size = 25,
+): Promise<Array<Trade>> {
+  const params = new URLSearchParams({ size: String(size) })
+  if (status) params.set('status', status)
+  try {
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/trades?${params}`)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getLeagueTrades error:', err)
+    return []
+  }
+}
+
 // ─── Fantasy Roster endpoints ─────────────────────────────────────────────────
 
 /** GET /fantasy/rosters/{id} */
@@ -842,6 +995,27 @@ export async function getFantasyRosterByTeam(rosterId: string): Promise<Array<Fa
   } catch (err) {
     console.error('getFantasyRosterByTeam error:', err)
     return []
+  }
+}
+
+/** A player or defense on some team's roster; exactly one id is set. */
+export interface RosteredAsset {
+  playerId: string | null
+  defId: string | null
+}
+
+/**
+ * GET /fantasy/rosters?leagueId={leagueId} — everything rostered by any team in the
+ * league; anyone not in it is a free agent. Null when it couldn't be loaded.
+ */
+export async function getLeagueRosteredAssets(leagueId: number): Promise<Array<RosteredAsset> | null> {
+  try {
+    const res = await apiFetch(`/fantasy/rosters?leagueId=${leagueId}`)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getLeagueRosteredAssets error:', err)
+    return null
   }
 }
 

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 
+import type { RosterConfig } from '@/lib/api'
 import { getFantasyLeagueById, getFantasyTeamsByUser } from '@/lib/api'
+import { parseRosterConfig } from '@/lib/lineupSlots'
 import { useAuth } from '@/context/AuthContext'
 
 export interface MyTeamSummary {
@@ -18,6 +20,8 @@ export interface MyTeamSummary {
    * with this set.
    */
   isImported: boolean
+  /** The league's starter slots and bench size; null for an import from before slot layouts were stored. */
+  rosterConfig: RosterConfig | null
 }
 
 export interface MyTeams {
@@ -75,7 +79,9 @@ export function useMyTeams(): MyTeams {
             totPoints: team.totPoints,
             wins: team.wins,
             losses: team.losses,
-            isImported: league?.provider != null,
+            // Native leagues are provider 'SOB'; anything else came from an import.
+            isImported: league?.provider != null && league.provider !== 'SOB',
+            rosterConfig: parseRosterConfig(league?.leagueRules),
           }
         }),
       )

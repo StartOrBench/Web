@@ -21,7 +21,6 @@ import type { UserLeagueTeam } from '@/data/dummy'
 import { getFantasyLeagueById, getFantasyTeamsByUser, updateUser as saveUser } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
 import { useNflWeek } from '@/hooks/useNflWeek'
-import { dummyUserLeagues } from '@/data/dummy'
 
 export const Route = createFileRoute('/profile')({
   component: ProfilePage,
@@ -68,7 +67,7 @@ export default function ProfilePage() {
     username: user?.username ?? '',
     email: user?.email ?? '',
   })
-  const [leagues, setLeagues] = useState<Array<UserLeagueTeam>>(dummyUserLeagues)
+  const [leagues, setLeagues] = useState<Array<UserLeagueTeam>>([])
   const [leaguesLoading, setLeaguesLoading] = useState(false)
 
   useEffect(() => {
@@ -299,6 +298,9 @@ export default function ProfilePage() {
             </div>
           </div>
 
+          {!leaguesLoading && leagues.length === 0 && (
+            <p className="text-sm text-gray-500">No teams yet</p>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {leagues.map((league) => {
               const isBye = league.currentOpponent === 'Bye Week'

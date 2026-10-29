@@ -16,25 +16,38 @@ import type { PlayerCardSeed } from '@/hooks/usePlayerCard'
 import type { NflPlayer, NflPlayerSummary } from '@/lib/api'
 import {
   getActivePlayersByPositionAll,
+  getDefenses,
+  getLeagueRosteredAssets,
+  getSeasonFantasySummaries,
   searchPlayersByName,
 } from '@/lib/api'
-import { dummyMyTeam } from '@/data/dummy'
+import { getTeamLogoUrl } from '@/data/dummy'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 import TeamBadge from '@/components/ui/TeamBadge'
 import LazyPlayerTrend from '@/components/ui/LazyPlayerTrend'
 import PlayerCardModal from '@/components/PlayerCardModal'
+import { useTeamRoster } from '@/hooks/useTeamRoster'
+import { useCurrentTeam } from '@/context/TeamContext'
 
 export const Route = createFileRoute('/players')({
   component: PlayersPage,
 })
 
-type BrowseSortKey = 'fullName' | 'position' | 'teamKey' | 'experience' | 'weight'
+type BrowseSortKey = 'fullName' | 'position' | 'teamKey' | 'avgFantasyPoints' | 'projectedPoints' | 'totalFantasyPoints' | 'previousWeekPoints'
 type SearchSortKey = 'name' | 'position' | 'avgFantasyPoints' | 'projectedPoints'
 type SortDir = 'asc' | 'desc'
 type AvailFilter = 'all' | 'available' | 'rostered'
 
-const POSITIONS = ['All', 'QB', 'RB', 'WR', 'TE', 'K', 'DEF', 'OL', 'DL', 'LB', 'DB']
+const POSITIONS = ['All', 'QB', 'RB', 'WR', 'TE', 'K', 'DEF']
+// Fetched from /players; DEF comes from /defenses instead.
+const PLAYER_POSITIONS = ['QB', 'RB', 'WR', 'TE', 'K']
+
+const STATUS_STYLES: Record<string, string | undefined> = {
+  Active: 'bg-green-500/20 text-green-400',
+  'Injured Reserve': 'bg-red-500/20 text-red-400',
+  'Practice Squad': 'bg-yellow-500/20 text-yellow-400',
+}
 
 const NFL_TEAM_KEYS = [
   'ARI', 'ATL', 'BAL', 'BUF', 'CAR', 'CHI', 'CIN', 'CLE',
@@ -63,14 +76,38 @@ interface Selection {
   seed: PlayerCardSeed
 }
 
+// One browse row: a player from /players or a team defense from /defenses.
+// `id` is the player id or def id, which is also what a roster row holds.
+interface BrowseRow {
+  id: string
+  name: string
+  position: string
+  teamKey: string
+  // Same columns as a search row; null when there's no line this season.
+  avgFantasyPoints: number | null
+  projectedPoints: number | null
+  totalFantasyPoints: number | null
+  previousWeekPoints: number | null
+  headshotUrl: string
+  /** Null for a defense, which has no player record (and no card to open). */
+  player: NflPlayer | null
+}
+
 // ─── Main Players Page ────────────────────────────────────────────────────────
 
 function PlayersPage() {
+  const { currentTeam, currentTeamId } = useCurrentTeam()
+  const { players: roster } = useTeamRoster(currentTeamId)
   const [query, setQuery] = useState('')
 
-  // Browse mode (position selected, no search query)
-  const [browseResults, setBrowseResults] = useState<Array<NflPlayer>>([])
-  const [browseLoading, setBrowseLoading] = useState(false)
+  // Browse mode (no search query): every fantasy position, loaded once and
+  // filtered here, so switching positions doesn't refetch.
+  const [browseRows, setBrowseRows] = useState<Array<BrowseRow>>([])
+  const [browseLoading, setBrowseLoading] = useState(true)
+
+  // Everyone rostered in the current team's league; null until loaded, or if
+  // it can't be.
+  const [leagueRostered, setLeagueRostered] = useState<Set<string> | null>(null)
 
   // Search mode (name query typed)
   const [searchResults, setSearchResults] = useState<Array<NflPlayerSummary>>([])
@@ -88,31 +125,73 @@ function PlayersPage() {
   const [availFilter, setAvailFilter] = useState<AvailFilter>('all')
 
   // Sort (browse uses BrowseSortKey, search uses SearchSortKey)
-  const [browseSortKey, setBrowseSortKey] = useState<BrowseSortKey>('fullName')
+  const [browseSortKey, setBrowseSortKey] = useState<BrowseSortKey>('totalFantasyPoints')
   const [searchSortKey, setSearchSortKey] = useState<SearchSortKey>('name')
-  const [sortDir, setSortDir] = useState<SortDir>('asc')
+  const [sortDir, setSortDir] = useState<SortDir>('desc')
 
   const debouncedQuery = useDebounce(query, 400)
   const inputRef = useRef<HTMLInputElement>(null)
   const isSearchMode = debouncedQuery.trim().length > 0
 
-  // ── Browse mode: load when position changes (and not searching) ──────────────
+  // ── Browse mode: players, defenses and their season lines, once ─────────────
   useEffect(() => {
-    if (isSearchMode || posFilter === 'All') {
-      setBrowseResults([])
+    let cancelled = false
+    Promise.all([
+      Promise.all(PLAYER_POSITIONS.map((pos) => getActivePlayersByPositionAll(pos))),
+      getDefenses(),
+      getSeasonFantasySummaries(),
+    ]).then(([byPosition, defenses, summaries]) => {
+      if (cancelled) return
+      const byId = new Map(summaries.map((s) => [s.playerId ?? s.defId ?? '', s]))
+      const line = (id: string) => {
+        const s = byId.get(id)
+        const num = (v: number | null | undefined) => (v == null ? null : Number(v))
+        return {
+          avgFantasyPoints: num(s?.avgFantasyPoints),
+          projectedPoints: num(s?.projectedPoints),
+          totalFantasyPoints: num(s?.totalFantasyPoints),
+          previousWeekPoints: num(s?.previousWeekPoints),
+        }
+      }
+      const players: Array<BrowseRow> = byPosition.flat().map((p) => ({
+        id: p.playerId,
+        name: p.fullName,
+        position: p.position,
+        teamKey: p.teamKey,
+        ...line(p.playerId),
+        headshotUrl: p.headshotUrl,
+        player: p,
+      }))
+      const defs: Array<BrowseRow> = defenses.map((d) => ({
+        id: d.defId,
+        name: `${d.teamName} D/ST`,
+        position: 'DEF',
+        teamKey: d.teamAbbr,
+        ...line(d.defId),
+        headshotUrl: getTeamLogoUrl(d.teamAbbr),
+        player: null,
+      }))
+      setBrowseRows([...players, ...defs])
+      setBrowseLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [])
+
+  // ── League rosters: who's taken, for the Available filter ────────────────────
+  const leagueId = currentTeam?.leagueId ?? null
+  useEffect(() => {
+    if (leagueId == null) {
+      setLeagueRostered(null)
       return
     }
     let cancelled = false
-    setBrowseLoading(true)
-    setSelected(null)
-    getActivePlayersByPositionAll(posFilter).then((results) => {
-      if (!cancelled) {
-        setBrowseResults(results)
-        setBrowseLoading(false)
-      }
+    getLeagueRosteredAssets(leagueId).then((assets) => {
+      if (cancelled) return
+      const ids = assets?.map((a) => a.playerId ?? a.defId).filter((id): id is string => id != null)
+      setLeagueRostered(ids ? new Set(ids) : null)
     })
     return () => { cancelled = true }
-  }, [posFilter, isSearchMode])
+  }, [leagueId])
 
   // ── Search mode: fetch when query changes ─────────────────────────────────────
   useEffect(() => {
@@ -148,8 +227,10 @@ function PlayersPage() {
   }, [debouncedQuery])
 
   // ── Sort handlers ─────────────────────────────────────────────────────────────
+  // Text columns start A→Z; point columns start with the highest.
   const handleBrowseSort = useCallback((key: BrowseSortKey) => {
-    setSortDir((d) => (browseSortKey === key ? (d === 'asc' ? 'desc' : 'asc') : 'asc'))
+    const firstDir: SortDir = key === 'fullName' || key === 'position' || key === 'teamKey' ? 'asc' : 'desc'
+    setSortDir((d) => (browseSortKey === key ? (d === 'asc' ? 'desc' : 'asc') : firstDir))
     setBrowseSortKey(key)
   }, [browseSortKey])
 
@@ -158,40 +239,40 @@ function PlayersPage() {
     setSearchSortKey(key)
   }, [searchSortKey])
 
-  const rosteredNames = new Set(dummyMyTeam.map((p) => p.name))
+  // Matched by id: a roster row holds the same player/def id the lists do.
+  const myRosterIds = new Set(roster.map((p) => p.id))
+  // Available means no team in the league has them. If the league's rosters
+  // couldn't be loaded, fall back to "not on my team" rather than showing nothing.
+  const takenIds = leagueRostered ?? myRosterIds
+  const matchesAvailability = (id: string) => {
+    if (availFilter === 'all') return true
+    return availFilter === 'rostered' ? myRosterIds.has(id) : !takenIds.has(id)
+  }
 
   // ── Filtered + sorted browse results ─────────────────────────────────────────
-  const filteredBrowse = browseResults
-    .filter((p) => teamFilter === 'All' || p.teamKey === teamFilter)
-    .filter((p) => {
-      if (availFilter === 'all') return true
-      const isRostered = rosteredNames.has(p.fullName)
-      return availFilter === 'rostered' ? isRostered : !isRostered
-    })
+  const filteredBrowse = browseRows
+    .filter((r) => posFilter === 'All' || r.position === posFilter)
+    .filter((r) => teamFilter === 'All' || r.teamKey === teamFilter)
+    .filter((r) => matchesAvailability(r.id))
     .sort((a, b) => {
       const mul = sortDir === 'asc' ? 1 : -1
       switch (browseSortKey) {
         case 'fullName':
-          return mul * a.fullName.localeCompare(b.fullName)
+          return mul * a.name.localeCompare(b.name)
         case 'position':
           return mul * a.position.localeCompare(b.position)
         case 'teamKey':
           return mul * a.teamKey.localeCompare(b.teamKey)
-        case 'experience':
-          return mul * (a.experience - b.experience)
-        case 'weight':
-          return mul * (a.weight - b.weight)
+        // No line this season counts as the lowest score.
+        default:
+          return mul * ((a[browseSortKey] ?? -Infinity) - (b[browseSortKey] ?? -Infinity))
       }
     })
 
   // ── Filtered + sorted search results ─────────────────────────────────────────
   const filteredSearch = searchResults
     .filter((p) => posFilter === 'All' || p.position === posFilter)
-    .filter((p) => {
-      if (availFilter === 'all') return true
-      const isRostered = rosteredNames.has(p.name)
-      return availFilter === 'rostered' ? isRostered : !isRostered
-    })
+    .filter((p) => matchesAvailability(p.id))
     .sort((a, b) => {
       const mul = sortDir === 'asc' ? 1 : -1
       switch (searchSortKey) {
@@ -289,17 +370,14 @@ function PlayersPage() {
               {POSITIONS.map((pos) => {
                 const count = isSearchMode && hasSearched && !searchLoading
                   ? pos === 'All' ? searchResults.length : searchResults.filter((p) => p.position === pos).length
-                  : !isSearchMode && !browseLoading && pos !== 'All' && posFilter === pos
-                  ? browseResults.length
+                  : !isSearchMode && !browseLoading
+                  ? browseRows.filter((r) => r.position === pos).length
                   : null
                 if (isSearchMode && hasSearched && !searchLoading && pos !== 'All' && count === 0) return null
                 return (
                   <button
                     key={pos}
-                    onClick={() => {
-                      setPosFilter(pos)
-                      setSortDir('asc')
-                    }}
+                    onClick={() => setPosFilter(pos)}
                     className={`flex-shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
                       posFilter === pos
                         ? 'bg-green-600 text-white'
@@ -371,47 +449,12 @@ function PlayersPage() {
         {/* Content area */}
         <div className="flex-1 px-4 sm:px-6 py-4">
 
-          {/* ── Idle state ── */}
-          {!isSearchMode && posFilter === 'All' && !browseLoading && (
-            <div className="flex flex-col items-center justify-center py-24 text-center">
-              <div className="w-20 h-20 rounded-full bg-gray-800 flex items-center justify-center mb-4">
-                <Search size={32} className="text-gray-600" />
-              </div>
-              <h2 className="text-lg font-semibold text-gray-300 mb-2">Find NFL players</h2>
-              <p className="text-sm text-gray-500 max-w-sm mb-4">
-                Type a name to search by fantasy stats, or pick a position above to browse full player profiles.
-              </p>
-              <div className="flex flex-wrap gap-2 mt-2 justify-center">
-                {['Patrick Mahomes', 'Justin Jefferson', 'Travis Kelce', 'Tyreek Hill'].map((n) => (
-                  <button
-                    key={n}
-                    onClick={() => setQuery(n)}
-                    className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm rounded-lg border border-gray-700 transition-colors"
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
-              <div className="flex flex-wrap gap-2 mt-3 justify-center">
-                {['QB', 'RB', 'WR', 'TE', 'K'].map((pos) => (
-                  <button
-                    key={pos}
-                    onClick={() => setPosFilter(pos)}
-                    className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-green-400 text-sm rounded-lg border border-gray-700 transition-colors font-semibold"
-                  >
-                    Browse {pos}s
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
           {/* ── Loading spinner ── */}
           {isLoading && (
             <div className="flex items-center justify-center py-24 gap-3 text-gray-400">
               <Loader2 size={24} className="animate-spin" />
               <span className="text-sm">
-                {isSearchMode ? 'Searching players…' : `Loading ${posFilter}s…`}
+                {isSearchMode ? 'Searching players…' : 'Loading players…'}
               </span>
             </div>
           )}
@@ -457,7 +500,7 @@ function PlayersPage() {
                   {filteredSearch.length !== 1 ? 's' : ''}
                   {posFilter !== 'All' ? ` · ${posFilter}` : ''}
                 </p>
-                <span className="text-xs text-gray-600">Fantasy stats · 2024 season</span>
+                <span className="text-xs text-gray-600">Regular season · PPR</span>
               </div>
               <div className="overflow-x-auto rounded-xl border border-gray-700">
                 <table className="w-full text-sm">
@@ -546,15 +589,19 @@ function PlayersPage() {
           )}
 
           {/* ── Browse mode: results table (full player data) ── */}
-          {!isSearchMode && posFilter !== 'All' && !browseLoading && filteredBrowse.length > 0 && (
+          {!isSearchMode && !browseLoading && filteredBrowse.length > 0 && (
             <>
               <div className="mb-3 flex items-center justify-between">
                 <p className="text-sm text-gray-400">
-                  <span className="text-white font-semibold">{filteredBrowse.length}</span> active {posFilter}
+                  <span className="text-white font-semibold">{filteredBrowse.length}</span>{' '}
+                  {posFilter === 'All' ? 'player' : posFilter}
                   {filteredBrowse.length !== 1 ? 's' : ''}
                   {teamFilter !== 'All' ? ` · ${teamFilter}` : ''}
+                  {availFilter === 'available' && leagueRostered == null && (
+                    <span className="text-gray-500"> · League rosters unavailable, hiding only your team</span>
+                  )}
                 </p>
-                <span className="text-xs text-gray-600">GET /players/getAllActive/{posFilter}/all</span>
+                <span className="text-xs text-gray-600">Regular season · PPR</span>
               </div>
               <div className="overflow-x-auto rounded-xl border border-gray-700">
                 <table className="w-full text-sm">
@@ -577,25 +624,42 @@ function PlayersPage() {
                         </SortBtn>
                       </th>
                       <th className="px-4 py-3 text-left hidden sm:table-cell">Status</th>
+                      {/* Not sortable, for the same reason as in search. */}
+                      <th className="px-4 py-3 text-left" title="Last six scored weeks, and the last three against the season average">
+                        Trend
+                      </th>
+                      <th className="px-4 py-3 text-right">
+                        <SortBtn col="avgFantasyPoints" activeKey={browseSortKey} dir={sortDir} onSort={handleBrowseSort}>
+                          Avg Pts
+                        </SortBtn>
+                      </th>
+                      <th className="px-4 py-3 text-right hidden sm:table-cell">
+                        <SortBtn col="projectedPoints" activeKey={browseSortKey} dir={sortDir} onSort={handleBrowseSort}>
+                          Proj
+                        </SortBtn>
+                      </th>
                       <th className="px-4 py-3 text-right hidden md:table-cell">
-                        <SortBtn col="experience" activeKey={browseSortKey} dir={sortDir} onSort={handleBrowseSort}>
-                          Exp
+                        <SortBtn col="totalFantasyPoints" activeKey={browseSortKey} dir={sortDir} onSort={handleBrowseSort}>
+                          Total Pts
                         </SortBtn>
                       </th>
                       <th className="px-4 py-3 text-right hidden lg:table-cell">
-                        <SortBtn col="weight" activeKey={browseSortKey} dir={sortDir} onSort={handleBrowseSort}>
-                          Wt
+                        <SortBtn col="previousWeekPoints" activeKey={browseSortKey} dir={sortDir} onSort={handleBrowseSort}>
+                          Last Wk
                         </SortBtn>
                       </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-800">
-                    {filteredBrowse.map((player, idx) => {
-                      const isSelected = selected?.playerId === player.playerId
+                    {filteredBrowse.map((row, idx) => {
+                      const { player } = row
+                      const isSelected = selected?.playerId === row.id
                       return (
                         <tr
-                          key={player.playerId}
+                          key={row.id}
+                          // A defense has no player record, so there's no card to open.
                           onClick={() =>
+                            player &&
                             setSelected({
                               playerId: player.playerId,
                               seed: {
@@ -607,7 +671,7 @@ function PlayersPage() {
                               },
                             })
                           }
-                          className={`cursor-pointer transition-colors ${
+                          className={`${player ? 'cursor-pointer' : ''} transition-colors ${
                             isSelected
                               ? 'bg-green-500/10 border-l-2 border-green-500'
                               : 'hover:bg-gray-800/50'
@@ -617,42 +681,54 @@ function PlayersPage() {
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-3">
                               <PlayerHeadshot
-                                src={player.headshotUrl}
-                                alt={player.fullName}
+                                src={row.headshotUrl}
+                                alt={row.name}
                                 size={40}
                               />
                               <div>
-                                <p className="font-semibold text-white">{player.fullName}</p>
-                                <p className="text-xs text-gray-500">#{player.number}</p>
+                                <p className="font-semibold text-white">{row.name}</p>
+                                {player && <p className="text-xs text-gray-500">#{player.number}</p>}
                               </div>
                             </div>
                           </td>
                           <td className="px-4 py-3">
-                            <PositionBadge position={player.position} />
+                            <PositionBadge position={row.position} />
                           </td>
                           <td className="px-4 py-3">
-                            <TeamBadge teamKey={player.teamKey} />
+                            <TeamBadge teamKey={row.teamKey} />
                           </td>
                           <td className="px-4 py-3 hidden sm:table-cell">
-                            <span
-                              className={`text-xs font-medium px-2 py-0.5 rounded ${
-                                player.active
-                                  ? 'bg-green-500/20 text-green-400'
-                                  : 'bg-gray-700 text-gray-400'
-                              }`}
-                            >
-                              {player.status}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-right text-gray-400 hidden md:table-cell">
-                            {player.experience === 0 ? (
-                              <span className="text-xs text-yellow-400 font-semibold">Rookie</span>
+                            {player ? (
+                              <span
+                                className={`text-xs font-medium px-2 py-0.5 rounded ${
+                                  STATUS_STYLES[player.status] ?? 'bg-gray-700 text-gray-400'
+                                }`}
+                              >
+                                {player.status}
+                              </span>
                             ) : (
-                              `${player.experience}yr`
+                              <span className="text-gray-600">—</span>
                             )}
                           </td>
+                          <td className="px-4 py-3">
+                            {/* A defense has no weekly player series to draw. */}
+                            {player ? (
+                              <LazyPlayerTrend playerId={player.playerId} surfaceClassName="stroke-gray-950" />
+                            ) : (
+                              <span className="text-gray-600">—</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right font-semibold text-green-400">
+                            {row.avgFantasyPoints != null ? row.avgFantasyPoints.toFixed(1) : '—'}
+                          </td>
+                          <td className="px-4 py-3 text-right text-gray-300 hidden sm:table-cell">
+                            {row.projectedPoints != null ? row.projectedPoints.toFixed(1) : '—'}
+                          </td>
+                          <td className="px-4 py-3 text-right text-gray-400 hidden md:table-cell">
+                            {row.totalFantasyPoints != null ? row.totalFantasyPoints.toFixed(0) : '—'}
+                          </td>
                           <td className="px-4 py-3 text-right text-gray-400 hidden lg:table-cell">
-                            {player.weight} lb
+                            {row.previousWeekPoints != null ? row.previousWeekPoints.toFixed(1) : '—'}
                           </td>
                         </tr>
                       )
@@ -664,7 +740,7 @@ function PlayersPage() {
           )}
 
           {/* ── Browse mode: empty after filter ── */}
-          {!isSearchMode && posFilter !== 'All' && !browseLoading && filteredBrowse.length === 0 && browseResults.length > 0 && (
+          {!isSearchMode && !browseLoading && filteredBrowse.length === 0 && browseRows.length > 0 && (
             <div className="flex flex-col items-center justify-center py-24 text-center">
               <AlertCircle size={32} className="text-gray-600 mb-3" />
               <p className="text-sm text-gray-500">No players match the current filters.</p>
