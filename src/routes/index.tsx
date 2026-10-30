@@ -92,9 +92,15 @@ const VISIBLE_LAYOUTS = Object.fromEntries(
 
 function StatsWidget() {
   const week = useNflWeek()
-  const { currentTeam } = useCurrentTeam()
+  const { currentTeam, currentTeamId } = useCurrentTeam()
   const { teams: leagueTeams } = useLeagueTeams(currentTeam?.leagueId ?? null)
+  const { players } = useTeamRoster(currentTeamId, currentTeam?.currentWeek)
   const rank = currentTeam ? leagueTeams.findIndex((t) => t.userTeamId === currentTeam.teamId) + 1 : 0
+
+  const starters = assignSlots(players, currentTeam?.rosterConfig ?? DEFAULT_ROSTER_CONFIG).filter(
+    (p) => p.isStarter,
+  )
+  const totalProjected = starters.reduce((s, p) => s + p.projectedPoints, 0)
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 h-full">
@@ -115,7 +121,7 @@ function StatsWidget() {
       />
       <StatCard
         label="Projected Pts"
-        value="0.0"
+        value={totalProjected.toFixed(1)}
         subValue={`Week ${week} lineup`}
         icon={Zap}
         iconColor="text-blue-400"
