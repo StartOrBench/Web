@@ -503,7 +503,7 @@ function TopPerformersWidget() {
 function MyLineupWidget() {
   const { user } = useAuth()
   const { currentTeam, currentTeamId } = useCurrentTeam()
-  const { players, loading } = useTeamRoster(currentTeamId)
+  const { players, loading } = useTeamRoster(currentTeamId, currentTeam?.currentWeek)
 
   // Only who's starting, per the flag on the roster row, labelled with the
   // league's slots the same way My Team does.

@@ -22,6 +22,8 @@ export interface MyTeamSummary {
   isImported: boolean
   /** The league's starter slots and bench size; null for an import from before slot layouts were stored. */
   rosterConfig: RosterConfig | null
+  /** The league's current week, so projections can be pinned to the same week as matchup totals. */
+  currentWeek: number | null
 }
 
 export interface MyTeams {
@@ -82,6 +84,7 @@ export function useMyTeams(): MyTeams {
             // Native leagues are provider 'SOB'; anything else came from an import.
             isImported: league?.provider != null && league.provider !== 'SOB',
             rosterConfig: parseRosterConfig(league?.leagueRules),
+            currentWeek: league?.currentWeek ?? null,
           }
         }),
       )

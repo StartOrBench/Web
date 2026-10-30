@@ -394,6 +394,8 @@ export interface FantasyLeague {
   leagueName: string
   rosterSize: number
   numTeams: number
+  /** The week this league is currently on, per its provider sync; null if never synced. */
+  currentWeek: number | null
   leagueRules: unknown | null // `{ roster?: RosterConfig, ... }`; `{}` for an import that predates slot layouts
   draftId: number | null
   createdAt: string | null
@@ -499,10 +501,18 @@ export interface FantasyRosterEntry {
 
 // ─── Player endpoints ─────────────────────────────────────────────────────────
 
-/** GET /players/{playerId} — returns NflPlayerSummary (stats) or null */
-export async function getPlayerById(playerId: string): Promise<NflPlayerSummary | null> {
+/**
+ * GET /players/{playerId}?week= — returns NflPlayerSummary (stats) or null.
+ * `week` pins `projectedPoints` to that week (e.g. a league's `currentWeek`), so it agrees with
+ * a matchup total computed for the same week; omit for the latest week with projections loaded.
+ */
+export async function getPlayerById(
+  playerId: string,
+  week?: number,
+): Promise<NflPlayerSummary | null> {
   try {
-    const res = await apiFetch(`/players/${playerId}`)
+    const query = week != null ? `?week=${week}` : ''
+    const res = await apiFetch(`/players/${playerId}${query}`)
     if (res.status === 404) return null
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
