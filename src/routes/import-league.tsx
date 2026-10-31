@@ -692,10 +692,9 @@ function PhoneHelp() {
                 its address with the code.
               </li>
               <li>
-                Sign in at fantasy.espn.com and open your league. Tap the
-                address bar, type{' '}
-                <span className="text-gray-300">StartOrBench</span>, and tap the
-                bookmark.
+                Sign in at fantasy.espn.com and open your league. Then tap
+                Bookmarks → Favorites →{' '}
+                <span className="text-gray-300">StartOrBench ESPN</span>.
               </li>
             </ol>
           </div>
