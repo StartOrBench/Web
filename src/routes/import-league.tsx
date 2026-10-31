@@ -5,11 +5,14 @@ import {
   ArrowRight,
   CheckCircle2,
   ChevronLeft,
+  Copy,
   Download,
   ExternalLink,
   Info,
   Loader2,
+  Monitor,
   RotateCcw,
+  Smartphone,
   Trophy,
 } from 'lucide-react'
 import type {
@@ -18,11 +21,19 @@ import type {
   ImportRequest,
   ImportResult,
 } from '@/lib/api'
+import type { EspnHandoff } from '@/lib/espnHandoff'
 import {
   getFantasyLeagueById,
   getFantasyTeamsByUser,
   importLeagues,
 } from '@/lib/api'
+import {
+  buildBookmarklet,
+  clearHandoff,
+  peekHandoff,
+  readHandoff,
+  stashHandoff,
+} from '@/lib/espnHandoff'
 import { useAuth } from '@/context/AuthContext'
 
 export const Route = createFileRoute('/import-league')({
@@ -81,6 +92,15 @@ const emptyForm: ImportFormData = {
   espnS2: '',
 }
 
+function formFromHandoff(handoff: EspnHandoff): ImportFormData {
+  return {
+    ...emptyForm,
+    espnLeagueId: handoff.leagueId ?? '',
+    swid: handoff.swid,
+    espnS2: handoff.espnS2,
+  }
+}
+
 // ── Validation ────────────────────────────────────────────────────────────────
 // Only what the form can be sure of. The ESPN cookies are deliberately *not*
 // required here: the server fills blank account fields from the credentials the
@@ -132,11 +152,36 @@ function ImportLeaguePage() {
   const navigate = useNavigate()
   const { user } = useAuth()
 
-  const [provider, setProvider] = useState<ImportProvider | null>(null)
-  const [form, setForm] = useState<ImportFormData>(emptyForm)
+  // ESPN cookies sent over by the phone bookmarklet/Shortcut: fresh in the URL
+  // fragment, or parked before a detour through /login.
+  const [handoff] = useState(
+    () => readHandoff(window.location.hash) ?? peekHandoff(),
+  )
+  const [provider, setProvider] = useState<ImportProvider | null>(
+    handoff ? 'espn' : null,
+  )
+  const [form, setForm] = useState<ImportFormData>(() =>
+    handoff ? formFromHandoff(handoff) : emptyForm,
+  )
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<ImportResult | null>(null)
+
+  // Wipe the cookies from the address bar at once. Signed out, park them for
+  // this tab, since the login redirect drops the fragment. Declared before the
+  // redirect below so it runs first.
+  useEffect(() => {
+    if (!handoff) return
+    if (window.location.hash) {
+      window.history.replaceState(
+        window.history.state,
+        '',
+        window.location.pathname + window.location.search,
+      )
+    }
+    if (user) clearHandoff()
+    else stashHandoff(handoff)
+  }, [handoff, user])
 
   // Importing writes against the caller's JWT, so there's nothing to do here
   // without a session. Redirecting in an effect keeps render side-effect free.
@@ -215,7 +260,11 @@ function ImportLeaguePage() {
           ) : provider === 'sleeper' ? (
             <SleeperForm form={form} update={update} />
           ) : (
-            <EspnForm form={form} update={update} />
+            <EspnForm
+              form={form}
+              update={update}
+              prefilled={handoff !== null && form.espnS2 === handoff.espnS2}
+            />
           )}
         </div>
 
@@ -391,13 +440,31 @@ function SleeperForm({ form, update }: FormProps) {
 
 // ── Step 2b: ESPN ─────────────────────────────────────────────────────────────
 
-function EspnForm({ form, update }: FormProps) {
+function EspnForm({
+  form,
+  update,
+  prefilled,
+}: FormProps & { prefilled: boolean }) {
   return (
     <div className="space-y-5">
       <StepHeader
         title="Your ESPN league"
         description="Private ESPN leagues can only be read with your session cookies, so this one needs a little copy-paste."
       />
+
+      {prefilled && (
+        <div className="flex items-start gap-2 px-4 py-3 rounded-xl bg-green-950/40 border border-green-800/60 text-sm text-green-200">
+          <CheckCircle2
+            size={16}
+            className="mt-0.5 flex-shrink-0 text-green-400"
+          />
+          <span>
+            {form.espnLeagueId
+              ? 'Filled in from ESPN. Check the league ID, then tap Import.'
+              : 'Your ESPN cookies came across. Add the league ID, then tap Import.'}
+          </span>
+        </div>
+      )}
 
       <FormField label="League ID" required htmlFor="espnLeagueId">
         <input
@@ -452,10 +519,12 @@ function EspnForm({ form, update }: FormProps) {
         </p>
       </FormField>
 
+      <PhoneHelp />
+
       <details className="rounded-xl border border-gray-600 bg-gray-900/60 overflow-hidden">
         <summary className="px-4 py-3 text-sm font-medium text-gray-200 cursor-pointer hover:text-white flex items-center gap-2">
-          <Info size={15} className="text-blue-400" />
-          Where do I find these cookies?
+          <Monitor size={15} className="text-blue-400" />
+          On a computer? Find the cookies in developer tools
         </summary>
         <ol className="px-4 pb-4 pt-1 space-y-2 text-xs text-gray-400 list-decimal list-inside leading-relaxed">
           <li>
@@ -494,6 +563,149 @@ function EspnForm({ form, update }: FormProps) {
         changes there. Signing out of ESPN everywhere invalidates them.
       </HelpNote>
     </div>
+  )
+}
+
+// ── Step 2b: ESPN from a phone ────────────────────────────────────────────────
+// Phones have no developer tools, so a Shortcut or bookmarklet reads the cookies
+// on ESPN and sends them back here (see lib/espnHandoff). The Shortcut is
+// shared from iCloud, so it only shows once its link is configured.
+
+const SHORTCUT_URL: string = import.meta.env.VITE_ESPN_SHORTCUT_URL ?? ''
+
+// iPadOS reports itself as a Mac, so touch support tells the two apart.
+function isAppleTouchDevice() {
+  return (
+    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+  )
+}
+
+function PhoneHelp() {
+  const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const bookmarklet = buildBookmarklet(window.location.origin)
+
+  async function copyBookmarklet() {
+    try {
+      await navigator.clipboard.writeText(bookmarklet)
+      setCopy('copied')
+    } catch {
+      // No clipboard access (e.g. plain http): show the code to copy by hand.
+      setCopy('failed')
+    }
+  }
+
+  return (
+    <details
+      open={isAppleTouchDevice()}
+      className="rounded-xl border border-gray-600 bg-gray-900/60 overflow-hidden"
+    >
+      <summary className="px-4 py-3 text-sm font-medium text-gray-200 cursor-pointer hover:text-white flex items-center gap-2">
+        <Smartphone size={15} className="text-blue-400" />
+        On an iPhone or iPad?
+      </summary>
+      <div className="px-4 pb-4 pt-1 space-y-4 text-xs text-gray-400 leading-relaxed">
+        <p>
+          Skip the copy-paste: run a shortcut or bookmark on ESPN in Safari and
+          you'll land back here with everything filled in. You only set it up
+          once.
+        </p>
+
+        {SHORTCUT_URL && (
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-gray-200">
+              Shortcut (easiest)
+            </p>
+            <a
+              href={SHORTCUT_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-green-600 hover:bg-green-500 rounded-lg transition-colors"
+            >
+              Get the Shortcut
+              <ExternalLink size={11} />
+            </a>
+            <ol className="space-y-1.5 list-decimal list-inside">
+              <li>
+                In the Shortcuts app, tap{' '}
+                <span className="text-gray-300">Add Shortcut</span>.
+              </li>
+              <li>
+                In Settings → Apps → Shortcuts → Advanced, turn on{' '}
+                <span className="text-gray-300">Allow Running Scripts</span>.
+              </li>
+              <li>
+                In Safari, sign in at fantasy.espn.com and open your league.
+              </li>
+              <li>
+                Tap ••• → Share →{' '}
+                <span className="text-gray-300">StartOrBench ESPN</span>. The
+                first time, iOS asks to let it run on fantasy.espn.com — tap{' '}
+                <span className="text-gray-300">Always Allow</span>.
+              </li>
+            </ol>
+            <p className="text-gray-500">
+              No Shortcuts app? It's a free reinstall from the App Store, or use
+              a bookmark instead.
+            </p>
+          </div>
+        )}
+
+        <details open={!SHORTCUT_URL} className="space-y-2">
+          <summary className="text-sm font-medium text-gray-200 cursor-pointer hover:text-white">
+            {SHORTCUT_URL
+              ? 'No Shortcuts app, or on Android? Use a bookmark instead'
+              : 'Use a bookmark'}
+          </summary>
+          <div className="space-y-2 pt-2">
+            <button
+              type="button"
+              onClick={copyBookmarklet}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
+            >
+              {copy === 'copied' ? (
+                <CheckCircle2 size={13} className="text-green-400" />
+              ) : (
+                <Copy size={13} />
+              )}
+              {copy === 'copied' ? 'Copied' : 'Copy bookmarklet code'}
+            </button>
+            {copy === 'failed' && (
+              <textarea
+                readOnly
+                value={bookmarklet}
+                rows={4}
+                onFocus={(e) => e.currentTarget.select()}
+                aria-label="Bookmarklet code"
+                className={`${inputCls} font-mono text-xs resize-none`}
+              />
+            )}
+            <ol className="space-y-1.5 list-decimal list-inside">
+              <li>Copy the code above.</li>
+              <li>
+                Bookmark any page (••• → Share → Add Bookmark), name it{' '}
+                <span className="text-gray-300">StartOrBench ESPN</span> and
+                save it to Favorites.
+              </li>
+              <li>
+                Open Bookmarks → Favorites → Edit, tap the bookmark, and replace
+                its address with the code.
+              </li>
+              <li>
+                Sign in at fantasy.espn.com and open your league. Then tap
+                Bookmarks → Favorites →{' '}
+                <span className="text-gray-300">StartOrBench ESPN</span>.
+              </li>
+            </ol>
+          </div>
+        </details>
+
+        <p className="text-gray-500">
+          Either one reads only the two ESPN cookies and brings them straight to
+          this page. Nothing changes on your ESPN account.
+        </p>
+      </div>
+    </details>
   )
 }
 
