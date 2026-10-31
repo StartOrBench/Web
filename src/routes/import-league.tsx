@@ -18,11 +18,18 @@ import type {
   ImportRequest,
   ImportResult,
 } from '@/lib/api'
+import type { EspnHandoff } from '@/lib/espnHandoff'
 import {
   getFantasyLeagueById,
   getFantasyTeamsByUser,
   importLeagues,
 } from '@/lib/api'
+import {
+  clearHandoff,
+  peekHandoff,
+  readHandoff,
+  stashHandoff,
+} from '@/lib/espnHandoff'
 import { useAuth } from '@/context/AuthContext'
 
 export const Route = createFileRoute('/import-league')({
@@ -81,6 +88,15 @@ const emptyForm: ImportFormData = {
   espnS2: '',
 }
 
+function formFromHandoff(handoff: EspnHandoff): ImportFormData {
+  return {
+    ...emptyForm,
+    espnLeagueId: handoff.leagueId ?? '',
+    swid: handoff.swid,
+    espnS2: handoff.espnS2,
+  }
+}
+
 // ── Validation ────────────────────────────────────────────────────────────────
 // Only what the form can be sure of. The ESPN cookies are deliberately *not*
 // required here: the server fills blank account fields from the credentials the
@@ -132,11 +148,36 @@ function ImportLeaguePage() {
   const navigate = useNavigate()
   const { user } = useAuth()
 
-  const [provider, setProvider] = useState<ImportProvider | null>(null)
-  const [form, setForm] = useState<ImportFormData>(emptyForm)
+  // ESPN cookies sent over by the phone bookmarklet/Shortcut: fresh in the URL
+  // fragment, or parked before a detour through /login.
+  const [handoff] = useState(
+    () => readHandoff(window.location.hash) ?? peekHandoff(),
+  )
+  const [provider, setProvider] = useState<ImportProvider | null>(
+    handoff ? 'espn' : null,
+  )
+  const [form, setForm] = useState<ImportFormData>(() =>
+    handoff ? formFromHandoff(handoff) : emptyForm,
+  )
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<ImportResult | null>(null)
+
+  // Wipe the cookies from the address bar at once. Signed out, park them for
+  // this tab, since the login redirect drops the fragment. Declared before the
+  // redirect below so it runs first.
+  useEffect(() => {
+    if (!handoff) return
+    if (window.location.hash) {
+      window.history.replaceState(
+        window.history.state,
+        '',
+        window.location.pathname + window.location.search,
+      )
+    }
+    if (user) clearHandoff()
+    else stashHandoff(handoff)
+  }, [handoff, user])
 
   // Importing writes against the caller's JWT, so there's nothing to do here
   // without a session. Redirecting in an effect keeps render side-effect free.
@@ -215,7 +256,11 @@ function ImportLeaguePage() {
           ) : provider === 'sleeper' ? (
             <SleeperForm form={form} update={update} />
           ) : (
-            <EspnForm form={form} update={update} />
+            <EspnForm
+              form={form}
+              update={update}
+              prefilled={handoff !== null && form.espnS2 === handoff.espnS2}
+            />
           )}
         </div>
 
@@ -391,13 +436,31 @@ function SleeperForm({ form, update }: FormProps) {
 
 // ── Step 2b: ESPN ─────────────────────────────────────────────────────────────
 
-function EspnForm({ form, update }: FormProps) {
+function EspnForm({
+  form,
+  update,
+  prefilled,
+}: FormProps & { prefilled: boolean }) {
   return (
     <div className="space-y-5">
       <StepHeader
         title="Your ESPN league"
         description="Private ESPN leagues can only be read with your session cookies, so this one needs a little copy-paste."
       />
+
+      {prefilled && (
+        <div className="flex items-start gap-2 px-4 py-3 rounded-xl bg-green-950/40 border border-green-800/60 text-sm text-green-200">
+          <CheckCircle2
+            size={16}
+            className="mt-0.5 flex-shrink-0 text-green-400"
+          />
+          <span>
+            {form.espnLeagueId
+              ? 'Filled in from ESPN. Check the league ID, then tap Import.'
+              : 'Your ESPN cookies came across. Add the league ID, then tap Import.'}
+          </span>
+        </div>
+      )}
 
       <FormField label="League ID" required htmlFor="espnLeagueId">
         <input
