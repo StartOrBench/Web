@@ -3,7 +3,7 @@ import { clearSession, getToken } from '@/lib/auth'
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
 
 export interface UserDto {
-  id: string        // matches Java record field "Id" → serialized as "id"
+  id: string // matches Java record field "Id" → serialized as "id"
   username: string
   email: string
   firstName: string
@@ -47,7 +47,10 @@ function toUserDto(data: AuthResponse): UserDto {
  * token. On a 401 it clears the persisted session so a stale token isn't reused.
  * Use this for any endpoint that requires authentication.
  */
-export async function apiFetch(path: string, options: RequestInit = {}): Promise<Response> {
+export async function apiFetch(
+  path: string,
+  options: RequestInit = {},
+): Promise<Response> {
   const token = getToken()
   const headers = new Headers(options.headers)
   if (token) headers.set('Authorization', `Bearer ${token}`)
@@ -74,7 +77,10 @@ export async function loginWithGoogle(idToken: string): Promise<AuthResult> {
     })
   } catch (err) {
     console.error('loginWithGoogle error:', err)
-    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+    return {
+      ok: false,
+      error: 'Could not reach the server. Check your connection and try again.',
+    }
   }
 
   if (res.status === 404 || res.status === 405) {
@@ -82,14 +88,21 @@ export async function loginWithGoogle(idToken: string): Promise<AuthResult> {
     // identical to a rejected login otherwise, and the fix is a server change.
     return {
       ok: false,
-      error: 'Sign-in is unavailable: the server has no POST /oauth/google endpoint yet.',
+      error:
+        'Sign-in is unavailable: the server has no POST /oauth/google endpoint yet.',
     }
   }
   if (res.status === 401 || res.status === 403) {
-    return { ok: false, error: 'Google sign-in was rejected by the server. Please try again.' }
+    return {
+      ok: false,
+      error: 'Google sign-in was rejected by the server. Please try again.',
+    }
   }
   if (!res.ok) {
-    return { ok: false, error: `Sign-in failed (server returned ${res.status}).` }
+    return {
+      ok: false,
+      error: `Sign-in failed (server returned ${res.status}).`,
+    }
   }
 
   try {
@@ -134,29 +147,52 @@ export async function updateUser(
     })
 
     if (res.status === 401 || res.status === 403) {
-      return { ok: false, error: 'Your session has expired. Please sign in again.' }
+      return {
+        ok: false,
+        error: 'Your session has expired. Please sign in again.',
+      }
     }
     if (res.status === 409) {
-      return { ok: false, usernameTaken: true, error: 'That username is already taken.' }
+      return {
+        ok: false,
+        usernameTaken: true,
+        error: 'That username is already taken.',
+      }
     }
     if (res.status === 404) {
       // The handler returns 404 when the update matches no row, which for a
       // self-edit means the account is gone from under the session.
-      return { ok: false, error: 'That account no longer exists. Please sign in again.' }
+      return {
+        ok: false,
+        error: 'That account no longer exists. Please sign in again.',
+      }
     }
     if (res.status === 405) {
-      return { ok: false, error: 'The server rejected the request method, so nothing was saved.' }
+      return {
+        ok: false,
+        error: 'The server rejected the request method, so nothing was saved.',
+      }
     }
     if (res.status === 400) {
-      return { ok: false, error: 'The server rejected those details. Please check them and retry.' }
+      return {
+        ok: false,
+        error:
+          'The server rejected those details. Please check them and retry.',
+      }
     }
     if (!res.ok) {
-      return { ok: false, error: `Could not save your profile (server returned ${res.status}).` }
+      return {
+        ok: false,
+        error: `Could not save your profile (server returned ${res.status}).`,
+      }
     }
 
     const body = (await res.text()).trim()
     if (body === '') {
-      return { ok: false, error: 'The server returned an empty response, so nothing was saved.' }
+      return {
+        ok: false,
+        error: 'The server returned an empty response, so nothing was saved.',
+      }
     }
 
     // The update endpoint returns a `UserDto`, whose id field is `Id` on the
@@ -167,7 +203,10 @@ export async function updateUser(
     return { ok: true, user: { ...saved, id: saved.id || userId } }
   } catch (err) {
     console.error('updateUser error:', err)
-    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+    return {
+      ok: false,
+      error: 'Could not reach the server. Check your connection and try again.',
+    }
   }
 }
 
@@ -523,11 +562,11 @@ export async function getPlayerById(
 }
 
 /** GET /players?name= — returns summary list (fantasy stats, no headshot) */
-export async function searchPlayersByName(name: string): Promise<Array<NflPlayerSummary>> {
+export async function searchPlayersByName(
+  name: string,
+): Promise<Array<NflPlayerSummary>> {
   try {
-    const res = await apiFetch(
-      `/players?name=${encodeURIComponent(name)}`,
-    )
+    const res = await apiFetch(`/players?name=${encodeURIComponent(name)}`)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
   } catch (err) {
@@ -550,7 +589,9 @@ export async function getAllActivePlayers(): Promise<Array<NflPlayer>> {
 }
 
 /** GET /players/getAllActive/{position}/all — all active players for a position */
-export async function getActivePlayersByPositionAll(position: string): Promise<Array<NflPlayer>> {
+export async function getActivePlayersByPositionAll(
+  position: string,
+): Promise<Array<NflPlayer>> {
   try {
     const res = await apiFetch(
       `/players/getAllActive/${position.toUpperCase()}/all`,
@@ -617,7 +658,9 @@ export interface SeasonFantasySummary {
 }
 
 /** GET /stats/season/fantasySummaries — every fantasy-position player's and defense's line */
-export async function getSeasonFantasySummaries(): Promise<Array<SeasonFantasySummary>> {
+export async function getSeasonFantasySummaries(): Promise<
+  Array<SeasonFantasySummary>
+> {
   try {
     const res = await apiFetch('/stats/season/fantasySummaries')
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -643,7 +686,9 @@ export async function getTeamByKey(teamKey: string): Promise<NflTeam | null> {
 }
 
 /** GET /teams/{teamKey}/roster — player summaries with season stats for a team */
-export async function getTeamRoster(teamKey: string): Promise<Array<NflPlayerSummary>> {
+export async function getTeamRoster(
+  teamKey: string,
+): Promise<Array<NflPlayerSummary>> {
   try {
     const res = await apiFetch(`/teams/${teamKey.toUpperCase()}/roster`)
     if (res.status === 204) return []
@@ -676,7 +721,9 @@ export async function getTeamPositionRoster(
 // ─── Stats endpoints ──────────────────────────────────────────────────────────
 
 /** GET /stats/weekly/{week}/top_five — top 5 fantasy performers for a given week (2024 season) */
-export async function getWeeklyTopFive(week: number): Promise<Array<NflWeeklyLeader>> {
+export async function getWeeklyTopFive(
+  week: number,
+): Promise<Array<NflWeeklyLeader>> {
   try {
     const res = await apiFetch(`/stats/weekly/${week}/top_five`)
     if (res.status === 204) return []
@@ -720,7 +767,9 @@ export async function getPlayerSeasonStats(
  * weekly rows comes back as a 204, which is an ordinary answer (a rookie, or a
  * defense, which has no player row at all) rather than a failure.
  */
-export async function getPlayerPointsTrend(playerId: string): Promise<Array<NflWeeklyPoints>> {
+export async function getPlayerPointsTrend(
+  playerId: string,
+): Promise<Array<NflWeeklyPoints>> {
   try {
     const res = await apiFetch(`/stats/weekly/trend/${playerId}`)
     if (res.status === 204 || res.status === 404) return []
@@ -748,7 +797,10 @@ export async function getLiveGamesToday(): Promise<Array<LiveGame>> {
 }
 
 /** GET /stats/weekly/{season}/{week}/live-points — every player's live fantasy point total that week. */
-export async function getLivePlayerPoints(season: number, week: number): Promise<Array<NflPlayerLivePoints>> {
+export async function getLivePlayerPoints(
+  season: number,
+  week: number,
+): Promise<Array<NflPlayerLivePoints>> {
   try {
     const res = await apiFetch(`/stats/weekly/${season}/${week}/live-points`)
     if (res.status === 204) return []
@@ -761,7 +813,10 @@ export async function getLivePlayerPoints(season: number, week: number): Promise
 }
 
 /** GET /defenses/fantasy/{season}/{week} — every defense's live fantasy D/ST line that week. */
-export async function getLiveDefensePoints(season: number, week: number): Promise<Array<NflDefenseFantasyStats>> {
+export async function getLiveDefensePoints(
+  season: number,
+  week: number,
+): Promise<Array<NflDefenseFantasyStats>> {
   try {
     const res = await apiFetch(`/defenses/fantasy/${season}/${week}`)
     if (res.status === 204) return []
@@ -776,7 +831,9 @@ export async function getLiveDefensePoints(season: number, week: number): Promis
 // ─── Fantasy League endpoints ─────────────────────────────────────────────────
 
 /** GET /fantasy/leagues/{leagueId} */
-export async function getFantasyLeagueById(leagueId: number): Promise<FantasyLeague | null> {
+export async function getFantasyLeagueById(
+  leagueId: number,
+): Promise<FantasyLeague | null> {
   try {
     const res = await apiFetch(`/fantasy/leagues/${leagueId}`)
     if (res.status === 404) return null
@@ -794,7 +851,9 @@ export async function getFantasyLeagueById(leagueId: number): Promise<FantasyLea
  * The commissioner is taken from the JWT on the server side (`@AuthenticationPrincipal`),
  * not from the body, so this must go through `apiFetch` to attach the bearer token.
  */
-export async function createLeague(request: CreateLeagueRequest): Promise<CreateLeagueResult> {
+export async function createLeague(
+  request: CreateLeagueRequest,
+): Promise<CreateLeagueResult> {
   try {
     const res = await apiFetch('/fantasy/leagues/create', {
       method: 'POST',
@@ -803,69 +862,431 @@ export async function createLeague(request: CreateLeagueRequest): Promise<Create
     })
 
     if (res.status === 401 || res.status === 403) {
-      return { ok: false, error: 'Your session has expired. Please log in again.' }
+      return {
+        ok: false,
+        error: 'Your session has expired. Please log in again.',
+      }
     }
     if (res.status === 400) {
-      return { ok: false, error: 'Some league settings were rejected by the server. Please review and try again.' }
+      return {
+        ok: false,
+        error:
+          'Some league settings were rejected by the server. Please review and try again.',
+      }
     }
     if (!res.ok) {
-      return { ok: false, error: `Could not create the league (server returned ${res.status}).` }
+      return {
+        ok: false,
+        error: `Could not create the league (server returned ${res.status}).`,
+      }
     }
 
     return { ok: true, league: (await res.json()) as FantasyLeague }
   } catch (err) {
     console.error('createLeague error:', err)
-    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+    return {
+      ok: false,
+      error: 'Could not reach the server. Check your connection and try again.',
+    }
   }
 }
 
+// ─── Fantasy League Invites ───────────────────────────────────────────────────
+// Commissioner-to-existing-user invites by email. Sending/listing/revoking is
+// the commissioner's side (scoped under the league); accepting/declining is the
+// invitee's own side (scoped under the caller, not the league) — mirrors the
+// Java `LeagueInviteController`.
+
+export type InviteStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'REVOKED'
+
+/** An invite as the league's commissioner sees it — mirrors the Java `LeagueInviteDto`. */
+export interface LeagueInvite {
+  inviteId: string
+  leagueId: number
+  invitedUserId: string
+  invitedUsername: string
+  invitedBy: string
+  status: InviteStatus
+  createdAt: string
+  respondedAt: string | null
+}
+
+/** A pending invite as the invited user sees it — mirrors the Java `PendingInviteDto`. */
+export interface PendingInvite {
+  inviteId: string
+  leagueId: number
+  leagueName: string
+  invitedByUsername: string
+  createdAt: string
+}
+
+export type SendInviteResult =
+  | { ok: true; invite: LeagueInvite }
+  | { ok: false; error: string }
+
 /**
- * PUT /fantasy/leagues/invite/{leagueId} — invite a manager by email.
- *
- * The endpoint is currently a stub: the controller method returns `null`, which
- * Spring turns into a 200 with an empty body. An empty 200 is therefore reported
- * as "not implemented" rather than as success, so the UI can't claim an invite
- * was sent when nothing happened. Remove that branch once the backend lands.
+ * POST /fantasy/leagues/{leagueId}/invites — commissioner (or ADMIN) invites an
+ * existing account by email. The invitee doesn't get an email; they see it via
+ * `getMyPendingInvites`.
  */
-export async function inviteToLeague(
+export async function sendLeagueInvite(
   leagueId: number,
   email: string,
-): Promise<{ ok: true } | { ok: false; error: string; notImplemented?: boolean }> {
+): Promise<SendInviteResult> {
   try {
-    const res = await apiFetch(`/fantasy/leagues/invite/${leagueId}`, {
-      method: 'PUT',
-      // @RequestBody String on the Java side — sent as text/plain, not JSON.
-      headers: { 'Content-Type': 'text/plain' },
-      body: email,
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/invites`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
     })
 
     if (res.status === 401 || res.status === 403) {
-      return { ok: false, error: 'Your session has expired. Please log in again.' }
-    }
-    if (!res.ok) {
-      return { ok: false, error: `Invite failed (server returned ${res.status}).` }
-    }
-
-    const body = (await res.text()).trim()
-    if (body === '') {
       return {
         ok: false,
-        notImplemented: true,
-        error: 'Invites are not wired up on the server yet, so nothing was sent.',
+        error: 'Your session has expired. Please log in again.',
+      }
+    }
+    if (res.status === 404) {
+      return { ok: false, error: 'No account was found with that email.' }
+    }
+    if (res.status === 400) {
+      return {
+        ok: false,
+        error: "That doesn't look like a valid email, or it's your own.",
+      }
+    }
+    if (res.status === 409) {
+      return {
+        ok: false,
+        error:
+          "That manager can't be invited right now — they may already be in the league or already invited, the league may be full, or the draft has started.",
+      }
+    }
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: `Invite failed (server returned ${res.status}).`,
       }
     }
 
+    return { ok: true, invite: (await res.json()) as LeagueInvite }
+  } catch (err) {
+    console.error('sendLeagueInvite error:', err)
+    return {
+      ok: false,
+      error: 'Could not reach the server. Check your connection and try again.',
+    }
+  }
+}
+
+/** GET /fantasy/leagues/{leagueId}/invites — commissioner (or ADMIN) lists every invite for the league. */
+export async function getLeagueInvites(
+  leagueId: number,
+): Promise<Array<LeagueInvite>> {
+  try {
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/invites`)
+    if (!res.ok) return []
+    return (await res.json()) as Array<LeagueInvite>
+  } catch (err) {
+    console.error('getLeagueInvites error:', err)
+    return []
+  }
+}
+
+export type RevokeInviteResult = { ok: true } | { ok: false; error: string }
+
+/** DELETE /fantasy/leagues/{leagueId}/invites/{inviteId} — commissioner (or ADMIN) revokes a pending invite. */
+export async function revokeLeagueInvite(
+  leagueId: number,
+  inviteId: string,
+): Promise<RevokeInviteResult> {
+  try {
+    const res = await apiFetch(
+      `/fantasy/leagues/${leagueId}/invites/${inviteId}`,
+      { method: 'DELETE' },
+    )
+
+    if (res.status === 401 || res.status === 403) {
+      return {
+        ok: false,
+        error: 'Your session has expired. Please log in again.',
+      }
+    }
+    if (res.status === 409) {
+      return { ok: false, error: 'That invite was already responded to.' }
+    }
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: `Could not revoke the invite (server returned ${res.status}).`,
+      }
+    }
     return { ok: true }
   } catch (err) {
-    console.error('inviteToLeague error:', err)
-    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+    console.error('revokeLeagueInvite error:', err)
+    return {
+      ok: false,
+      error: 'Could not reach the server. Check your connection and try again.',
+    }
+  }
+}
+
+/** GET /fantasy/invites — the caller's own pending invites, newest first. */
+export async function getMyPendingInvites(): Promise<Array<PendingInvite>> {
+  try {
+    const res = await apiFetch('/fantasy/invites')
+    if (!res.ok) return []
+    return (await res.json()) as Array<PendingInvite>
+  } catch (err) {
+    console.error('getMyPendingInvites error:', err)
+    return []
+  }
+}
+
+export type AcceptInviteResult =
+  | { ok: true; team: FantasyTeamInfo }
+  | { ok: false; error: string }
+
+/**
+ * POST /fantasy/invites/{inviteId}/accept — the invited user joins the league
+ * with a team of the given name.
+ */
+export async function acceptLeagueInvite(
+  inviteId: string,
+  teamName: string,
+): Promise<AcceptInviteResult> {
+  try {
+    const res = await apiFetch(`/fantasy/invites/${inviteId}/accept`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ teamName }),
+    })
+
+    if (res.status === 401 || res.status === 403) {
+      return {
+        ok: false,
+        error: 'Your session has expired. Please log in again.',
+      }
+    }
+    if (res.status === 404) {
+      return { ok: false, error: 'That invite is no longer available.' }
+    }
+    if (res.status === 409) {
+      return {
+        ok: false,
+        error:
+          'That invite is no longer pending, or the league has since filled up.',
+      }
+    }
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: `Could not accept the invite (server returned ${res.status}).`,
+      }
+    }
+
+    return { ok: true, team: (await res.json()) as FantasyTeamInfo }
+  } catch (err) {
+    console.error('acceptLeagueInvite error:', err)
+    return {
+      ok: false,
+      error: 'Could not reach the server. Check your connection and try again.',
+    }
+  }
+}
+
+export type DeclineInviteResult = { ok: true } | { ok: false; error: string }
+
+/** POST /fantasy/invites/{inviteId}/decline — the invited user turns the invite down. */
+export async function declineLeagueInvite(
+  inviteId: string,
+): Promise<DeclineInviteResult> {
+  try {
+    const res = await apiFetch(`/fantasy/invites/${inviteId}/decline`, {
+      method: 'POST',
+    })
+
+    if (res.status === 401 || res.status === 403) {
+      return {
+        ok: false,
+        error: 'Your session has expired. Please log in again.',
+      }
+    }
+    if (res.status === 404) {
+      return { ok: false, error: 'That invite is no longer available.' }
+    }
+    if (res.status === 409) {
+      return { ok: false, error: 'That invite is no longer pending.' }
+    }
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: `Could not decline the invite (server returned ${res.status}).`,
+      }
+    }
+    return { ok: true }
+  } catch (err) {
+    console.error('declineLeagueInvite error:', err)
+    return {
+      ok: false,
+      error: 'Could not reach the server. Check your connection and try again.',
+    }
+  }
+}
+
+// ─── Fantasy League Join Codes ────────────────────────────────────────────────
+// A commissioner-shareable code that lets anyone holding it join the league
+// immediately — no per-invitee approval step, unlike the email invites above.
+
+export type CreateJoinCodeResult =
+  | { ok: true; joinCode: string }
+  | { ok: false; error: string }
+
+/** POST /fantasy/leagues/{leagueId}/join-code — commissioner (or ADMIN) generates or rotates the code. */
+export async function createLeagueJoinCode(
+  leagueId: number,
+): Promise<CreateJoinCodeResult> {
+  try {
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/join-code`, {
+      method: 'POST',
+    })
+
+    if (res.status === 401 || res.status === 403) {
+      return {
+        ok: false,
+        error: 'Your session has expired. Please log in again.',
+      }
+    }
+    if (res.status === 409) {
+      return { ok: false, error: "Imported leagues can't use an invite code." }
+    }
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: `Could not create an invite code (server returned ${res.status}).`,
+      }
+    }
+
+    const body = (await res.json()) as { joinCode: string }
+    return { ok: true, joinCode: body.joinCode }
+  } catch (err) {
+    console.error('createLeagueJoinCode error:', err)
+    return {
+      ok: false,
+      error: 'Could not reach the server. Check your connection and try again.',
+    }
+  }
+}
+
+/** GET /fantasy/leagues/{leagueId}/join-code — commissioner (or ADMIN) views the current code, or null if none is set. */
+export async function getLeagueJoinCode(
+  leagueId: number,
+): Promise<string | null> {
+  try {
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/join-code`)
+    if (!res.ok) return null
+    const body = (await res.json()) as { joinCode: string | null }
+    return body.joinCode
+  } catch (err) {
+    console.error('getLeagueJoinCode error:', err)
+    return null
+  }
+}
+
+export type ClearJoinCodeResult = { ok: true } | { ok: false; error: string }
+
+/** DELETE /fantasy/leagues/{leagueId}/join-code — commissioner (or ADMIN) disables the invite code. */
+export async function clearLeagueJoinCode(
+  leagueId: number,
+): Promise<ClearJoinCodeResult> {
+  try {
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/join-code`, {
+      method: 'DELETE',
+    })
+
+    if (res.status === 401 || res.status === 403) {
+      return {
+        ok: false,
+        error: 'Your session has expired. Please log in again.',
+      }
+    }
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: `Could not disable the invite code (server returned ${res.status}).`,
+      }
+    }
+    return { ok: true }
+  } catch (err) {
+    console.error('clearLeagueJoinCode error:', err)
+    return {
+      ok: false,
+      error: 'Could not reach the server. Check your connection and try again.',
+    }
+  }
+}
+
+export type JoinLeagueResult =
+  | { ok: true; team: FantasyTeamInfo }
+  | { ok: false; error: string }
+
+/**
+ * POST /fantasy/leagues/join — joins the league for this invite code immediately,
+ * creating a team with the given name. No commissioner approval step.
+ */
+export async function joinLeagueByCode(
+  code: string,
+  teamName: string,
+): Promise<JoinLeagueResult> {
+  try {
+    const res = await apiFetch('/fantasy/leagues/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, teamName }),
+    })
+
+    if (res.status === 401 || res.status === 403) {
+      return {
+        ok: false,
+        error: 'Your session has expired. Please log in again.',
+      }
+    }
+    if (res.status === 404) {
+      return { ok: false, error: "That invite code doesn't match any league." }
+    }
+    if (res.status === 409) {
+      return {
+        ok: false,
+        error:
+          "You can't join that league right now — you may already be a member, it may be full, or the draft has started.",
+      }
+    }
+    if (res.status === 400) {
+      return { ok: false, error: 'Enter an invite code and a team name.' }
+    }
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: `Could not join the league (server returned ${res.status}).`,
+      }
+    }
+
+    return { ok: true, team: (await res.json()) as FantasyTeamInfo }
+  } catch (err) {
+    console.error('joinLeagueByCode error:', err)
+    return {
+      ok: false,
+      error: 'Could not reach the server. Check your connection and try again.',
+    }
   }
 }
 
 // ─── Fantasy Team endpoints ───────────────────────────────────────────────────
 
 /** GET /fantasy/teams/{userTeamId} */
-export async function getFantasyTeamById(userTeamId: string): Promise<FantasyTeamInfo | null> {
+export async function getFantasyTeamById(
+  userTeamId: string,
+): Promise<FantasyTeamInfo | null> {
   try {
     const res = await apiFetch(`/fantasy/teams/${userTeamId}`)
     if (res.status === 404) return null
@@ -878,7 +1299,9 @@ export async function getFantasyTeamById(userTeamId: string): Promise<FantasyTea
 }
 
 /** GET /fantasy/teams?userId={userId} */
-export async function getFantasyTeamsByUser(userId: string): Promise<Array<FantasyTeamInfo>> {
+export async function getFantasyTeamsByUser(
+  userId: string,
+): Promise<Array<FantasyTeamInfo>> {
   try {
     const res = await apiFetch(`/fantasy/teams?userId=${userId}`)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -890,7 +1313,9 @@ export async function getFantasyTeamsByUser(userId: string): Promise<Array<Fanta
 }
 
 /** GET /fantasy/teams?leagueId={leagueId} — every team in the league, in standings order */
-export async function getFantasyTeamsByLeague(leagueId: number): Promise<Array<FantasyTeamInfo>> {
+export async function getFantasyTeamsByLeague(
+  leagueId: number,
+): Promise<Array<FantasyTeamInfo>> {
   try {
     const res = await apiFetch(`/fantasy/teams?leagueId=${leagueId}`)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -940,7 +1365,8 @@ export async function getLeagueMatchups(
     const query = week != null ? `?week=${week}` : ''
     const res = await apiFetch(`/fantasy/leagues/${leagueId}/matchups${query}`)
     if (res.status === 404) return null
-    if (res.status === 400) return { leagueId, week: week ?? null, matchups: [] }
+    if (res.status === 400)
+      return { leagueId, week: week ?? null, matchups: [] }
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
   } catch (err) {
@@ -951,7 +1377,13 @@ export async function getLeagueMatchups(
 
 // ─── Fantasy Trades (native leagues only) ─────────────────────────────────────
 
-export type TradeStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED' | 'REVERSED' | 'EXPIRED'
+export type TradeStatus =
+  | 'PENDING'
+  | 'ACCEPTED'
+  | 'DECLINED'
+  | 'CANCELLED'
+  | 'REVERSED'
+  | 'EXPIRED'
 
 /** One player or defense in a trade, and the team that gives it up. */
 export interface TradeItem {
@@ -998,7 +1430,9 @@ export async function getLeagueTrades(
 // ─── Fantasy Roster endpoints ─────────────────────────────────────────────────
 
 /** GET /fantasy/rosters/{id} */
-export async function getFantasyRosterEntryById(id: number): Promise<FantasyRosterEntry | null> {
+export async function getFantasyRosterEntryById(
+  id: number,
+): Promise<FantasyRosterEntry | null> {
   try {
     const res = await apiFetch(`/fantasy/rosters/${id}`)
     if (res.status === 404) return null
@@ -1011,7 +1445,9 @@ export async function getFantasyRosterEntryById(id: number): Promise<FantasyRost
 }
 
 /** GET /fantasy/rosters?rosterId={rosterId} — all entries for a fantasy team */
-export async function getFantasyRosterByTeam(rosterId: string): Promise<Array<FantasyRosterEntry>> {
+export async function getFantasyRosterByTeam(
+  rosterId: string,
+): Promise<Array<FantasyRosterEntry>> {
   try {
     const res = await apiFetch(`/fantasy/rosters?rosterId=${rosterId}`)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -1032,7 +1468,9 @@ export interface RosteredAsset {
  * GET /fantasy/rosters?leagueId={leagueId} — everything rostered by any team in the
  * league; anyone not in it is a free agent. Null when it couldn't be loaded.
  */
-export async function getLeagueRosteredAssets(leagueId: number): Promise<Array<RosteredAsset> | null> {
+export async function getLeagueRosteredAssets(
+  leagueId: number,
+): Promise<Array<RosteredAsset> | null> {
   try {
     const res = await apiFetch(`/fantasy/rosters?leagueId=${leagueId}`)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -1044,7 +1482,9 @@ export async function getLeagueRosteredAssets(leagueId: number): Promise<Array<R
 }
 
 /** GET /fantasy/rosters?userId={userId} — all roster entries across all of a user's teams */
-export async function getFantasyRosterByUser(userId: string): Promise<Array<FantasyRosterEntry>> {
+export async function getFantasyRosterByUser(
+  userId: string,
+): Promise<Array<FantasyRosterEntry>> {
   try {
     const res = await apiFetch(`/fantasy/rosters?userId=${userId}`)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -1061,9 +1501,7 @@ export interface SaveLineupRequest {
   defIds: Array<string>
 }
 
-export type SaveLineupResult =
-  | { ok: true }
-  | { ok: false; error: string }
+export type SaveLineupResult = { ok: true } | { ok: false; error: string }
 
 /**
  * PUT /fantasy/rosters/{teamId}/lineup — replace one fantasy team's starters.
@@ -1084,21 +1522,37 @@ export async function saveFantasyLineup(
     })
 
     if (res.status === 401 || res.status === 403) {
-      return { ok: false, error: 'Your session has expired. Please sign in again.' }
+      return {
+        ok: false,
+        error: 'Your session has expired. Please sign in again.',
+      }
     }
     if (res.status === 409) {
-      return { ok: false, error: "This league's roster is synced from an import and can't be edited here." }
+      return {
+        ok: false,
+        error:
+          "This league's roster is synced from an import and can't be edited here.",
+      }
     }
     if (res.status === 400) {
-      return { ok: false, error: "That lineup doesn't fit this league's roster slots." }
+      return {
+        ok: false,
+        error: "That lineup doesn't fit this league's roster slots.",
+      }
     }
     if (!res.ok) {
-      return { ok: false, error: `Could not save the lineup (server returned ${res.status}).` }
+      return {
+        ok: false,
+        error: `Could not save the lineup (server returned ${res.status}).`,
+      }
     }
     return { ok: true }
   } catch (err) {
     console.error('saveFantasyLineup error:', err)
-    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+    return {
+      ok: false,
+      error: 'Could not reach the server. Check your connection and try again.',
+    }
   }
 }
 
@@ -1145,10 +1599,14 @@ export type ImportLeaguesResult =
  * are written to be shown to the user (the controller deliberately keeps request
  * cookies out of them), so they're preferred over anything we'd invent here.
  */
-async function importErrorMessage(res: Response, fallback: string): Promise<string> {
+async function importErrorMessage(
+  res: Response,
+  fallback: string,
+): Promise<string> {
   try {
     const body = (await res.json()) as { error?: unknown }
-    if (typeof body.error === 'string' && body.error.trim() !== '') return body.error
+    if (typeof body.error === 'string' && body.error.trim() !== '')
+      return body.error
   } catch {
     // no JSON body — fall through to the generic message
   }
@@ -1163,7 +1621,9 @@ async function importErrorMessage(res: Response, fallback: string): Promise<stri
  * provider *before* saving anything, so a rejected username or cookie leaves the
  * user's saved credentials untouched — a failed attempt is safe to just retry.
  */
-export async function importLeagues(request: ImportRequest): Promise<ImportLeaguesResult> {
+export async function importLeagues(
+  request: ImportRequest,
+): Promise<ImportLeaguesResult> {
   try {
     const res = await apiFetch('/import', {
       method: 'POST',
@@ -1172,7 +1632,10 @@ export async function importLeagues(request: ImportRequest): Promise<ImportLeagu
     })
 
     if (res.status === 401 || res.status === 403) {
-      return { ok: false, error: 'Your session has expired. Please log in again.' }
+      return {
+        ok: false,
+        error: 'Your session has expired. Please log in again.',
+      }
     }
     if (!res.ok) {
       return {
@@ -1187,7 +1650,10 @@ export async function importLeagues(request: ImportRequest): Promise<ImportLeagu
     return { ok: true, result: (await res.json()) as ImportResult }
   } catch (err) {
     console.error('importLeagues error:', err)
-    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+    return {
+      ok: false,
+      error: 'Could not reach the server. Check your connection and try again.',
+    }
   }
 }
 
@@ -1225,7 +1691,9 @@ const pointsTrends = new Map<string, Promise<Array<NflWeeklyPoints>>>()
  * would leave the trend blank for the rest of the session. The cost is that a
  * player who genuinely has no weekly rows re-requests (one 204) per mount.
  */
-export function getPlayerTrend(playerId: string): Promise<Array<NflWeeklyPoints>> {
+export function getPlayerTrend(
+  playerId: string,
+): Promise<Array<NflWeeklyPoints>> {
   let pending = pointsTrends.get(playerId)
   if (!pending) {
     pending = getPlayerPointsTrend(playerId).then((weeks) => {
@@ -1262,5 +1730,7 @@ export function getTeam(teamKey: string): Promise<NflTeam | null> {
  * key. Falls back to the key itself, which is still better than an empty badge.
  */
 export function getTeamName(teamKey: string): Promise<string> {
-  return getTeam(teamKey).then((team) => team?.fullName ?? teamKey.toUpperCase())
+  return getTeam(teamKey).then(
+    (team) => team?.fullName ?? teamKey.toUpperCase(),
+  )
 }
