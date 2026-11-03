@@ -1,10 +1,18 @@
 import { useEffect } from 'react'
-import { AlertCircle, Loader2, X } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { AlertCircle, Loader2, Repeat, X } from 'lucide-react'
 
 import type { PlayerCardSeed } from '@/hooks/usePlayerCard'
 import PlayerCard from '@/components/PlayerCard'
 import { usePlayerCard } from '@/hooks/usePlayerCard'
 import { usePlayerTrend } from '@/hooks/usePlayerTrend'
+
+/** The other team in this league that rosters the player shown, if any. */
+export interface TradeTarget {
+  teamId: string
+  teamName: string
+  ownerName: string
+}
 
 interface Props {
   /** `nfl_players.player_id` of the player to show. */
@@ -12,6 +20,8 @@ interface Props {
   /** Whatever the calling screen already knows, to fill gaps the API can't. */
   seed?: PlayerCardSeed
   onClose: () => void
+  /** Set when another team in the viewer's current league rosters this player — shows a Propose Trade action. */
+  tradeTarget?: TradeTarget | null
 }
 
 /**
@@ -19,7 +29,7 @@ interface Props {
  * anywhere in the app. Fetching lives in `usePlayerCard`; this only handles the
  * overlay, the three states (loading, loaded, nothing found) and dismissal.
  */
-export default function PlayerCardModal({ playerId, seed, onClose }: Props) {
+export default function PlayerCardModal({ playerId, seed, onClose, tradeTarget }: Props) {
   const { card, loading, notFound } = usePlayerCard(playerId, seed)
   // A separate request from the card's, so the card paints as soon as its own
   // data lands and the chart fills in underneath rather than holding it back.
@@ -61,7 +71,26 @@ export default function PlayerCardModal({ playerId, seed, onClose }: Props) {
         </button>
 
         {card ? (
-          <PlayerCard player={card} trend={trend} />
+          <>
+            <PlayerCard player={card} trend={trend} />
+            {tradeTarget && (
+              <div className="mt-2 w-[380px] max-w-full rounded-lg border border-gray-700 bg-gray-900 px-4 py-3">
+                <p className="text-xs text-gray-400">
+                  Rostered by <span className="font-medium text-white">{tradeTarget.teamName}</span>{' '}
+                  ({tradeTarget.ownerName})
+                </p>
+                <Link
+                  to="/trades"
+                  search={{ proposeFor: playerId, recipientTeamId: tradeTarget.teamId }}
+                  onClick={onClose}
+                  className="mt-2 flex items-center justify-center gap-2 rounded-lg bg-green-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-green-500"
+                >
+                  <Repeat size={14} />
+                  Propose Trade
+                </Link>
+              </div>
+            )}
+          </>
         ) : (
           <div
             className="flex h-[520px] w-[380px] max-w-full flex-col items-center justify-center gap-3 px-8 text-center"

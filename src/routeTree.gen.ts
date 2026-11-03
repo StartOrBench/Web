@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as WelcomeRouteImport } from './routes/welcome'
+import { Route as TradesRouteImport } from './routes/trades'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as PlayersRouteImport } from './routes/players'
 import { Route as NewsRouteImport } from './routes/news'
@@ -24,6 +25,11 @@ import { Route as LeaguesLeagueIdSettingsRouteImport } from './routes/leagues.$l
 const WelcomeRoute = WelcomeRouteImport.update({
   id: '/welcome',
   path: '/welcome',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TradesRoute = TradesRouteImport.update({
+  id: '/trades',
+  path: '/trades',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -86,6 +92,7 @@ export interface FileRoutesByFullPath {
   '/news': typeof NewsRoute
   '/players': typeof PlayersRoute
   '/profile': typeof ProfileRoute
+  '/trades': typeof TradesRoute
   '/welcome': typeof WelcomeRoute
   '/leagues/$leagueId/settings': typeof LeaguesLeagueIdSettingsRoute
   '/leagues/$leagueId/': typeof LeaguesLeagueIdIndexRoute
@@ -99,6 +106,7 @@ export interface FileRoutesByTo {
   '/news': typeof NewsRoute
   '/players': typeof PlayersRoute
   '/profile': typeof ProfileRoute
+  '/trades': typeof TradesRoute
   '/welcome': typeof WelcomeRoute
   '/leagues/$leagueId/settings': typeof LeaguesLeagueIdSettingsRoute
   '/leagues/$leagueId': typeof LeaguesLeagueIdIndexRoute
@@ -113,6 +121,7 @@ export interface FileRoutesById {
   '/news': typeof NewsRoute
   '/players': typeof PlayersRoute
   '/profile': typeof ProfileRoute
+  '/trades': typeof TradesRoute
   '/welcome': typeof WelcomeRoute
   '/leagues/$leagueId/settings': typeof LeaguesLeagueIdSettingsRoute
   '/leagues/$leagueId/': typeof LeaguesLeagueIdIndexRoute
@@ -128,6 +137,7 @@ export interface FileRouteTypes {
     | '/news'
     | '/players'
     | '/profile'
+    | '/trades'
     | '/welcome'
     | '/leagues/$leagueId/settings'
     | '/leagues/$leagueId/'
@@ -141,6 +151,7 @@ export interface FileRouteTypes {
     | '/news'
     | '/players'
     | '/profile'
+    | '/trades'
     | '/welcome'
     | '/leagues/$leagueId/settings'
     | '/leagues/$leagueId'
@@ -154,6 +165,7 @@ export interface FileRouteTypes {
     | '/news'
     | '/players'
     | '/profile'
+    | '/trades'
     | '/welcome'
     | '/leagues/$leagueId/settings'
     | '/leagues/$leagueId/'
@@ -168,6 +180,7 @@ export interface RootRouteChildren {
   NewsRoute: typeof NewsRoute
   PlayersRoute: typeof PlayersRoute
   ProfileRoute: typeof ProfileRoute
+  TradesRoute: typeof TradesRoute
   WelcomeRoute: typeof WelcomeRoute
   LeaguesLeagueIdSettingsRoute: typeof LeaguesLeagueIdSettingsRoute
   LeaguesLeagueIdIndexRoute: typeof LeaguesLeagueIdIndexRoute
@@ -180,6 +193,13 @@ declare module '@tanstack/react-router' {
       path: '/welcome'
       fullPath: '/welcome'
       preLoaderRoute: typeof WelcomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/trades': {
+      id: '/trades'
+      path: '/trades'
+      fullPath: '/trades'
+      preLoaderRoute: typeof TradesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -264,6 +284,7 @@ const rootRouteChildren: RootRouteChildren = {
   NewsRoute: NewsRoute,
   PlayersRoute: PlayersRoute,
   ProfileRoute: ProfileRoute,
+  TradesRoute: TradesRoute,
   WelcomeRoute: WelcomeRoute,
   LeaguesLeagueIdSettingsRoute: LeaguesLeagueIdSettingsRoute,
   LeaguesLeagueIdIndexRoute: LeaguesLeagueIdIndexRoute,
