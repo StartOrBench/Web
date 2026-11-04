@@ -2,6 +2,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import {
   Download,
+  KeyRound,
   LayoutDashboard,
   LogIn,
   LogOut,
@@ -66,7 +67,11 @@ export default function Header() {
           <Menu size={22} />
         </button>
 
-        <Link to="/" className="flex items-center gap-2 ml-3 md:ml-0" onClick={() => setIsOpen(false)}>
+        <Link
+          to="/"
+          className="flex items-center gap-2 ml-3 md:ml-0"
+          onClick={() => setIsOpen(false)}
+        >
           <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-green-400 to-emerald-600 shadow">
             <Trophy size={16} className="text-white" />
           </div>
@@ -82,7 +87,10 @@ export default function Header() {
               key={to}
               to={to}
               className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-gray-700 transition-colors"
-              activeProps={{ className: 'flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-white bg-green-600 hover:bg-green-700 transition-colors' }}
+              activeProps={{
+                className:
+                  'flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-white bg-green-600 hover:bg-green-700 transition-colors',
+              }}
               activeOptions={{ exact: to === '/' }}
             >
               <Icon size={16} />
@@ -104,6 +112,14 @@ export default function Header() {
                 <span className="hidden lg:block">Import</span>
               </Link>
               <Link
+                to="/join-league"
+                title="Join a league with an invite code or pending invite"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-300 hover:text-white hover:bg-gray-700 rounded-lg transition-colors"
+              >
+                <KeyRound size={15} />
+                <span className="hidden lg:block">Join</span>
+              </Link>
+              <Link
                 to="/create-league"
                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-green-400 hover:text-white bg-green-600/20 hover:bg-green-600 border border-green-600/40 rounded-lg transition-colors"
               >
@@ -117,7 +133,9 @@ export default function Header() {
                 <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-bold text-xs uppercase">
                   {name.slice(0, 2)}
                 </div>
-                <span className="hidden sm:block max-w-[14rem] truncate">{name}</span>
+                <span className="hidden sm:block max-w-[14rem] truncate">
+                  {name}
+                </span>
               </Link>
               <button
                 onClick={handleLogout}
@@ -211,6 +229,18 @@ export default function Header() {
             <Download size={20} />
             <span className="font-medium">Import League</span>
           </Link>
+          <Link
+            to="/join-league"
+            onClick={() => setIsOpen(false)}
+            className="flex items-center gap-3 p-3 rounded-lg text-gray-300 hover:text-white hover:bg-gray-700 transition-colors"
+            activeProps={{
+              className:
+                'flex items-center gap-3 p-3 rounded-lg text-white bg-gray-700 transition-colors',
+            }}
+          >
+            <KeyRound size={20} />
+            <span className="font-medium">Join League</span>
+          </Link>
         </nav>
 
         <div className="p-4 border-t border-gray-700 space-y-2">
@@ -226,9 +256,13 @@ export default function Header() {
                   {name.slice(0, 2)}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-white truncate">{name}</p>
+                  <p className="text-sm font-semibold text-white truncate">
+                    {name}
+                  </p>
                   {name !== user.email.trim() && (
-                    <p className="text-xs text-gray-400 truncate">{user.email}</p>
+                    <p className="text-xs text-gray-400 truncate">
+                      {user.email}
+                    </p>
                   )}
                 </div>
               </Link>

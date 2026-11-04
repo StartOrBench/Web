@@ -1,18 +1,32 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
+  Clock,
+  Copy,
   Info,
+  KeyRound,
   Loader2,
   Mail,
+  RefreshCw,
   Send,
   SlidersHorizontal,
   UserPlus,
   Users,
+  X,
+  XCircle,
 } from 'lucide-react'
-import type { FantasyLeague } from '@/lib/api'
-import { inviteToLeague } from '@/lib/api'
+import type { FantasyLeague, LeagueInvite } from '@/lib/api'
+import {
+  clearLeagueJoinCode,
+  createLeagueJoinCode,
+  getLeagueInvites,
+  getLeagueJoinCode,
+  revokeLeagueInvite,
+  sendLeagueInvite,
+} from '@/lib/api'
 import LeaguePageShell from '@/components/LeaguePageShell'
 import LeagueRulesCard from '@/components/LeagueRulesCard'
 import SectionCard from '@/components/ui/SectionCard'
@@ -73,6 +87,7 @@ function LeagueSettings({
         </div>
       )}
 
+      <JoinCodeCard league={league} />
       <InviteManagers league={league} />
       <LeagueMembers league={league} />
       <LeagueDetails league={league} />
@@ -80,6 +95,128 @@ function LeagueSettings({
 
       <NotBackedNotice />
     </div>
+  )
+}
+
+// ── Join code ─────────────────────────────────────────────────────────────────
+
+function JoinCodeCard({ league }: { league: FantasyLeague }) {
+  const [code, setCode] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [working, setWorking] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    getLeagueJoinCode(league.leagueId).then((joinCode) => {
+      if (!cancelled) {
+        setCode(joinCode)
+        setLoading(false)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [league.leagueId])
+
+  async function handleGenerate() {
+    setWorking(true)
+    setError(null)
+    const result = await createLeagueJoinCode(league.leagueId)
+    setWorking(false)
+    if (result.ok) {
+      setCode(result.joinCode)
+      setCopied(false)
+    } else {
+      setError(result.error)
+    }
+  }
+
+  async function handleDisable() {
+    setWorking(true)
+    setError(null)
+    const result = await clearLeagueJoinCode(league.leagueId)
+    setWorking(false)
+    if (result.ok) {
+      setCode(null)
+    } else {
+      setError(result.error)
+    }
+  }
+
+  async function handleCopy() {
+    if (!code) return
+    await navigator.clipboard.writeText(code)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  return (
+    <SectionCard
+      title="Invite Code"
+      description="Share a code that lets anyone holding it join instantly — no approval needed."
+      icon={KeyRound}
+    >
+      {loading ? (
+        <Loader2 size={18} className="animate-spin text-gray-500" />
+      ) : code ? (
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <code className="flex-1 px-4 py-2.5 bg-gray-900 border border-gray-600 rounded-lg text-white text-lg font-mono tracking-widest text-center sm:text-left">
+            {code}
+          </code>
+          <div className="flex gap-2">
+            <button
+              onClick={handleCopy}
+              className="flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
+            >
+              {copied ? <Check size={15} /> : <Copy size={15} />}
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+            <button
+              onClick={handleGenerate}
+              disabled={working}
+              title="Generate a new code; the old one stops working"
+              className="flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-300 hover:text-white bg-gray-800 hover:bg-gray-700 border border-gray-600 disabled:opacity-40 rounded-lg transition-colors"
+            >
+              <RefreshCw size={15} className={working ? 'animate-spin' : ''} />
+              Rotate
+            </button>
+            <button
+              onClick={handleDisable}
+              disabled={working}
+              className="flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-medium text-red-300 hover:text-white bg-gray-800 hover:bg-red-900/60 border border-gray-600 disabled:opacity-40 rounded-lg transition-colors"
+            >
+              <X size={15} />
+              Disable
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          onClick={handleGenerate}
+          disabled={working}
+          className="flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-500 disabled:opacity-40 rounded-lg transition-colors"
+        >
+          {working ? (
+            <Loader2 size={15} className="animate-spin" />
+          ) : (
+            <KeyRound size={15} />
+          )}
+          Generate a code
+        </button>
+      )}
+
+      {error && (
+        <p
+          role="alert"
+          className="flex items-start gap-1.5 text-sm text-amber-300 mt-3"
+        >
+          <AlertCircle size={15} className="mt-0.5 flex-shrink-0" />
+          {error}
+        </p>
+      )}
+    </SectionCard>
   )
 }
 
@@ -94,30 +231,59 @@ type InviteState =
 function InviteManagers({ league }: { league: FantasyLeague }) {
   const [email, setEmail] = useState('')
   const [state, setState] = useState<InviteState>({ status: 'idle' })
+  const [invites, setInvites] = useState<Array<LeagueInvite>>([])
+  const [invitesLoading, setInvitesLoading] = useState(true)
+  const [revoking, setRevoking] = useState<string | null>(null)
 
   const trimmed = email.trim()
   // Deliberately loose — the server is the real authority on what's valid.
   const looksLikeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)
+
+  async function loadInvites() {
+    setInvitesLoading(true)
+    setInvites(await getLeagueInvites(league.leagueId))
+    setInvitesLoading(false)
+  }
+
+  useEffect(() => {
+    loadInvites()
+  }, [league.leagueId])
 
   async function handleInvite(event: React.FormEvent) {
     event.preventDefault()
     if (!looksLikeEmail) return
 
     setState({ status: 'sending' })
-    const result = await inviteToLeague(league.leagueId, trimmed)
+    const result = await sendLeagueInvite(league.leagueId, trimmed)
 
     if (result.ok) {
       setState({ status: 'sent' })
       setEmail('')
+      setInvites((prev) => [result.invite, ...prev])
     } else {
       setState({ status: 'failed', message: result.error })
+    }
+  }
+
+  async function handleRevoke(inviteId: string) {
+    setRevoking(inviteId)
+    const result = await revokeLeagueInvite(league.leagueId, inviteId)
+    setRevoking(null)
+    if (result.ok) {
+      setInvites((prev) =>
+        prev.map((invite) =>
+          invite.inviteId === inviteId
+            ? { ...invite, status: 'REVOKED' }
+            : invite,
+        ),
+      )
     }
   }
 
   return (
     <SectionCard
       title="Invite Managers"
-      description={`Send an invite to join ${league.leagueName}.`}
+      description={`Send an invite to an existing account to join ${league.leagueName}.`}
       icon={UserPlus}
     >
       <form onSubmit={handleInvite} className="flex flex-col sm:flex-row gap-3">
@@ -172,7 +338,66 @@ function InviteManagers({ league }: { league: FantasyLeague }) {
           {state.message}
         </p>
       )}
+
+      {!invitesLoading && invites.length > 0 && (
+        <div className="mt-5 pt-4 border-t border-gray-700 space-y-2">
+          {invites.map((invite) => (
+            <div
+              key={invite.inviteId}
+              className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-gray-900"
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-white truncate">
+                  {invite.invitedUsername}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <InviteStatusBadge status={invite.status} />
+                {invite.status === 'PENDING' && (
+                  <button
+                    onClick={() => handleRevoke(invite.inviteId)}
+                    disabled={revoking === invite.inviteId}
+                    className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-400 hover:text-red-300 hover:bg-red-900/40 rounded-md transition-colors disabled:opacity-40"
+                  >
+                    {revoking === invite.inviteId ? (
+                      <Loader2 size={13} className="animate-spin" />
+                    ) : (
+                      <X size={13} />
+                    )}
+                    Revoke
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </SectionCard>
+  )
+}
+
+function InviteStatusBadge({ status }: { status: LeagueInvite['status'] }) {
+  const styles: Record<LeagueInvite['status'], string> = {
+    PENDING: 'bg-amber-900/50 text-amber-300',
+    ACCEPTED: 'bg-green-900/50 text-green-300',
+    DECLINED: 'bg-gray-700 text-gray-300',
+    REVOKED: 'bg-gray-700 text-gray-400',
+  }
+  const icons: Record<LeagueInvite['status'], typeof Clock> = {
+    PENDING: Clock,
+    ACCEPTED: CheckCircle2,
+    DECLINED: XCircle,
+    REVOKED: XCircle,
+  }
+  const Icon = icons[status]
+
+  return (
+    <span
+      className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${styles[status]}`}
+    >
+      <Icon size={11} />
+      {status.charAt(0) + status.slice(1).toLowerCase()}
+    </span>
   )
 }
 

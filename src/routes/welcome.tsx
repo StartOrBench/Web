@@ -1,9 +1,18 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { AlertCircle, ArrowRight, AtSign, Check, Loader2, Trophy } from 'lucide-react'
+import {
+  AlertCircle,
+  ArrowRight,
+  AtSign,
+  Check,
+  Loader2,
+  Trophy,
+} from 'lucide-react'
 import { updateUser as saveUser } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
 import { dismissProfileSetup, needsProfileSetup } from '@/lib/auth'
+import JoinByCodeCard from '@/components/JoinByCodeCard'
+import PendingInvitesCard from '@/components/PendingInvitesCard'
 
 interface WelcomeSearch {
   /** Where to land once setup is done — same same-origin rule as `/login`. */
@@ -34,8 +43,10 @@ const USERNAME_PATTERN = /^[a-zA-Z0-9_-]+$/
 function usernameError(username: string): string | null {
   const value = username.trim()
   if (!value) return 'Pick a username to continue.'
-  if (value.length < MIN_LENGTH) return `Usernames are at least ${MIN_LENGTH} characters.`
-  if (value.length > MAX_LENGTH) return `Usernames are at most ${MAX_LENGTH} characters.`
+  if (value.length < MIN_LENGTH)
+    return `Usernames are at least ${MIN_LENGTH} characters.`
+  if (value.length > MAX_LENGTH)
+    return `Usernames are at most ${MAX_LENGTH} characters.`
   if (!USERNAME_PATTERN.test(value)) {
     return 'Use only letters, numbers, hyphens and underscores.'
   }
@@ -48,9 +59,14 @@ function usernameError(username: string): string | null {
 }
 
 /** A first guess from the Google profile, so most people can just hit Continue. */
-function suggestUsername(firstName: string, lastName: string, email: string): string {
+function suggestUsername(
+  firstName: string,
+  lastName: string,
+  email: string,
+): string {
   const fromName = `${firstName}${lastName}`.replace(/[^a-zA-Z0-9_-]/g, '')
-  const candidate = fromName || email.split('@')[0].replace(/[^a-zA-Z0-9_-]/g, '')
+  const candidate =
+    fromName || email.split('@')[0].replace(/[^a-zA-Z0-9_-]/g, '')
   return candidate.slice(0, MAX_LENGTH).toLowerCase()
 }
 
@@ -67,6 +83,10 @@ function WelcomePage() {
   const [touched, setTouched] = useState(false)
   const [saving, setSaving] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
+  // After the username step, most new sign-ups are someone whose commissioner
+  // is already using the app, so give them one more beat to join before
+  // dropping them on an empty dashboard.
+  const [step, setStep] = useState<'username' | 'join'>('username')
 
   // Seeded from the Google profile once it's available. Keyed on the user id so
   // it doesn't overwrite what someone has already typed on every render.
@@ -77,15 +97,21 @@ function WelcomePage() {
 
   // This page is only reachable with a session, and only until a username has
   // been chosen — otherwise it's a dead end that re-asks a settled question.
+  // Gated on `step` so saving the username (which flips `needsProfileSetup`)
+  // doesn't skip straight past the join step below.
   useEffect(() => {
     if (!isAuthenticated) {
-      navigate({ to: '/login', search: { redirect: '/welcome' }, replace: true })
+      navigate({
+        to: '/login',
+        search: { redirect: '/welcome' },
+        replace: true,
+      })
       return
     }
-    if (user && !needsProfileSetup(user)) {
+    if (step === 'username' && user && !needsProfileSetup(user)) {
       navigate({ to: destination, replace: true })
     }
-  }, [isAuthenticated, user, destination, navigate])
+  }, [isAuthenticated, user, destination, navigate, step])
 
   const validationError = usernameError(username)
   const showError = touched ? validationError : null
@@ -111,15 +137,53 @@ function WelcomePage() {
     }
 
     updateUser(result.user)
-    navigate({ to: destination, replace: true })
+    setStep('join')
   }
 
   function handleSkip() {
     dismissProfileSetup()
+    setStep('join')
+  }
+
+  function handleContinue() {
     navigate({ to: destination, replace: true })
   }
 
   if (!user) return null
+
+  if (step === 'join') {
+    return (
+      <div className="min-h-screen bg-gray-950 flex items-center justify-center p-4">
+        <div className="w-full max-w-md space-y-6">
+          <div className="text-center">
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-green-500/10 border border-green-500/20 mb-4">
+              <Trophy size={28} className="text-green-400" />
+            </div>
+            <h1 className="text-2xl font-black text-white">
+              Were you invited to a league?
+            </h1>
+            <p className="text-sm text-gray-400 mt-1">
+              A lot of new sign-ups are here because their commissioner already
+              uses Start or Bench. If that's you, join now — otherwise you can
+              always do this later from the Join League page.
+            </p>
+          </div>
+
+          <JoinByCodeCard />
+          <PendingInvitesCard hideWhenEmpty />
+
+          <button
+            type="button"
+            onClick={handleContinue}
+            className="w-full inline-flex items-center justify-center gap-1.5 text-sm text-gray-500 hover:text-gray-300 transition-colors"
+          >
+            Skip for now
+            <ArrowRight size={14} />
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-gray-950 flex items-center justify-center p-4">
@@ -142,7 +206,10 @@ function WelcomePage() {
           onSubmit={handleSubmit}
           className="bg-gray-800 border border-gray-700 rounded-2xl p-6 shadow-xl"
         >
-          <label htmlFor="username" className="block text-sm font-medium text-gray-300 mb-2">
+          <label
+            htmlFor="username"
+            className="block text-sm font-medium text-gray-300 mb-2"
+          >
             Username
           </label>
           <div className="relative">
@@ -172,7 +239,8 @@ function WelcomePage() {
           </div>
 
           <p id="username-help" className="mt-2 text-xs text-gray-500">
-            {MIN_LENGTH}–{MAX_LENGTH} characters. Letters, numbers, hyphens and underscores.
+            {MIN_LENGTH}–{MAX_LENGTH} characters. Letters, numbers, hyphens and
+            underscores.
           </p>
 
           {showError && (
