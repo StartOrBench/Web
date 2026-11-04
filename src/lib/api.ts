@@ -429,6 +429,8 @@ export interface FantasyLeague {
   leagueId: number
   externalId: number | null
   provider: string | null // e.g. 'sleeper'; 'SOB' for natively-created leagues
+  /** Null for an imported league — those have no commissioner on this side. */
+  commissionerId: string | null
   season: number
   leagueName: string
   rosterSize: number
@@ -1533,6 +1535,281 @@ export const declineTrade = (tradeId: string): Promise<TradeActionResult> => pos
 
 /** POST /fantasy/trades/{tradeId}/cancel — the proposing team's owner withdraws a pending offer. */
 export const cancelTrade = (tradeId: string): Promise<TradeActionResult> => postTradeAction(tradeId, 'cancel')
+
+// ─── Draft ────────────────────────────────────────────────────────────────────
+// A native league (provider 'SOB') has at most one draft. Setup (create, set the
+// order, start) is for the commissioner; any league member can watch and, once
+// it's their team's turn, make a pick. Mirrors the Java DraftController/DTOs 1:1.
+
+export type DraftType = 'SNAKE' | 'LINEAR'
+export type DraftStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED'
+
+export interface Draft {
+  draftId: number
+  leagueId: number
+  draftType: DraftType
+  status: DraftStatus
+  rounds: number
+  /** Informational only — nothing starts the draft automatically. */
+  scheduledAt: string | null
+  createdAt: string | null
+  startedAt: string | null
+  completedAt: string | null
+}
+
+export interface DraftOrderEntry {
+  slot: number
+  teamId: string
+  teamName: string
+  ownerName: string
+}
+
+/** One pick of the draft. playerId/defId/name/position/pickedBy/pickedAt are null until it's made. */
+export interface DraftPick {
+  pickNo: number
+  round: number
+  slot: number
+  teamId: string
+  teamName: string
+  playerId: string | null
+  defId: string | null
+  name: string | null
+  position: string | null
+  pickedBy: string | null
+  pickedAt: string | null
+}
+
+export interface DraftState {
+  draft: Draft
+  order: Array<DraftOrderEntry>
+  /** The pick on the clock; null before the draft starts and after it completes. */
+  currentPick: DraftPick | null
+  picks: Array<DraftPick>
+}
+
+/** A still-available player or defense. lastSeasonPoints is null for rookies and for defenses. */
+export interface AvailableDraftPlayer {
+  playerId: string | null
+  defId: string | null
+  name: string
+  position: string
+  team: string
+  lastSeasonPoints: number | null
+}
+
+/** GET /fantasy/leagues/{leagueId}/draft — null if the league has no draft yet (or it can't be loaded). */
+export async function getDraftState(leagueId: number): Promise<DraftState | null> {
+  try {
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/draft`)
+    if (res.status === 404) return null
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getDraftState error:', err)
+    return null
+  }
+}
+
+/**
+ * GET /fantasy/leagues/{leagueId}/draft/available?position=&page=&size= — players and defenses
+ * still available, best first by last season's points. position is QB/RB/WR/TE/K/DEF, or omit for all.
+ */
+export async function getAvailableDraftPlayers(
+  leagueId: number,
+  position?: string,
+  page = 0,
+  size = 25,
+): Promise<Array<AvailableDraftPlayer>> {
+  const params = new URLSearchParams({ page: String(page), size: String(size) })
+  if (position) params.set('position', position)
+  try {
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/draft/available?${params}`)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  } catch (err) {
+    console.error('getAvailableDraftPlayers error:', err)
+    return []
+  }
+}
+
+export type DraftActionResult = { ok: true; draft: Draft } | { ok: false; error: string }
+
+/**
+ * POST /fantasy/leagues/{leagueId}/draft — the commissioner creates the league's draft (SNAKE or
+ * LINEAR), one round per roster spot. 403 not the commissioner, 404 no league, 409 imported league
+ * or a draft already exists.
+ */
+export async function createDraft(
+  leagueId: number,
+  request: { draftType: DraftType; scheduledAt?: string },
+): Promise<DraftActionResult> {
+  try {
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/draft`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    })
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, error: 'Only the commissioner can set up this draft.' }
+    }
+    if (res.status === 404) {
+      return { ok: false, error: 'That league could not be found.' }
+    }
+    if (res.status === 409) {
+      return {
+        ok: false,
+        error: 'This league already has a draft, or is drafted on its original provider instead.',
+      }
+    }
+    if (!res.ok) {
+      return { ok: false, error: `Could not create the draft (server returned ${res.status}).` }
+    }
+    return { ok: true, draft: (await res.json()) as Draft }
+  } catch (err) {
+    console.error('createDraft error:', err)
+    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+  }
+}
+
+export type DraftVoidResult = { ok: true } | { ok: false; error: string }
+
+/** DELETE /fantasy/leagues/{leagueId}/draft — removes a draft that hasn't started yet. */
+export async function deleteDraft(leagueId: number): Promise<DraftVoidResult> {
+  try {
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/draft`, { method: 'DELETE' })
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, error: 'Only the commissioner can delete this draft.' }
+    }
+    if (res.status === 404) {
+      return { ok: false, error: 'This draft could not be found.' }
+    }
+    if (res.status === 409) {
+      return { ok: false, error: 'This draft has already started and can no longer be deleted.' }
+    }
+    if (!res.ok && res.status !== 204) {
+      return { ok: false, error: `Could not delete the draft (server returned ${res.status}).` }
+    }
+    return { ok: true }
+  } catch (err) {
+    console.error('deleteDraft error:', err)
+    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+  }
+}
+
+export type DraftOrderResult = { ok: true; order: Array<DraftOrderEntry> } | { ok: false; error: string }
+
+async function handleDraftOrderResponse(res: Response): Promise<DraftOrderResult> {
+  if (res.status === 401 || res.status === 403) {
+    return { ok: false, error: 'Only the commissioner can set the draft order.' }
+  }
+  if (res.status === 400) {
+    return { ok: false, error: "That order doesn't match the league's current teams." }
+  }
+  if (res.status === 404) {
+    return { ok: false, error: 'This draft could not be found.' }
+  }
+  if (res.status === 409) {
+    return { ok: false, error: 'The draft order can only be changed before the draft starts.' }
+  }
+  if (!res.ok) {
+    return { ok: false, error: `Could not set the draft order (server returned ${res.status}).` }
+  }
+  return { ok: true, order: (await res.json()) as Array<DraftOrderEntry> }
+}
+
+/** PUT /fantasy/leagues/{leagueId}/draft/order — sets the first-round pick order from every team id. */
+export async function setDraftOrder(leagueId: number, teamIds: Array<string>): Promise<DraftOrderResult> {
+  try {
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/draft/order`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ teamIds }),
+    })
+    return handleDraftOrderResponse(res)
+  } catch (err) {
+    console.error('setDraftOrder error:', err)
+    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+  }
+}
+
+/** POST /fantasy/leagues/{leagueId}/draft/order/randomize — sets a random first-round order. */
+export async function randomizeDraftOrder(leagueId: number): Promise<DraftOrderResult> {
+  try {
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/draft/order/randomize`, { method: 'POST' })
+    return handleDraftOrderResponse(res)
+  } catch (err) {
+    console.error('randomizeDraftOrder error:', err)
+    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+  }
+}
+
+/**
+ * POST /fantasy/leagues/{leagueId}/draft/start — the commissioner starts the draft: creates every
+ * pick and puts the first team on the clock. 409 if the league isn't full/even or the order isn't set.
+ */
+export async function startDraft(leagueId: number): Promise<DraftActionResult> {
+  try {
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/draft/start`, { method: 'POST' })
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, error: 'Only the commissioner can start this draft.' }
+    }
+    if (res.status === 404) {
+      return { ok: false, error: 'This draft could not be found.' }
+    }
+    if (res.status === 409) {
+      return {
+        ok: false,
+        error:
+          'The draft could not be started — the league needs a full, even number of teams and a pick order set for all of them.',
+      }
+    }
+    if (!res.ok) {
+      return { ok: false, error: `Could not start the draft (server returned ${res.status}).` }
+    }
+    return { ok: true, draft: (await res.json()) as Draft }
+  } catch (err) {
+    console.error('startDraft error:', err)
+    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+  }
+}
+
+export type MakeDraftPickResult = { ok: true; pick: DraftPick } | { ok: false; error: string }
+
+/**
+ * POST /fantasy/leagues/{leagueId}/draft/picks — makes the pick on the clock. Send exactly one of
+ * playerId or defId. 403 if it isn't your pick (the commissioner may pick for a stalled team).
+ */
+export async function makeDraftPick(
+  leagueId: number,
+  request: { playerId?: string; defId?: string },
+): Promise<MakeDraftPickResult> {
+  try {
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/draft/picks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    })
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, error: "It's not your pick right now." }
+    }
+    if (res.status === 400) {
+      return { ok: false, error: "That player isn't draftable." }
+    }
+    if (res.status === 404) {
+      return { ok: false, error: 'That player or defense could not be found.' }
+    }
+    if (res.status === 409) {
+      return { ok: false, error: 'That player has already been drafted, or the draft is no longer in progress.' }
+    }
+    if (!res.ok) {
+      return { ok: false, error: `Could not make the pick (server returned ${res.status}).` }
+    }
+    return { ok: true, pick: (await res.json()) as DraftPick }
+  } catch (err) {
+    console.error('makeDraftPick error:', err)
+    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+  }
+}
 
 // ─── Fantasy Roster endpoints ─────────────────────────────────────────────────
 
