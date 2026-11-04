@@ -1,6 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import {
+  ArrowLeftRight,
   Download,
   KeyRound,
   LayoutDashboard,
@@ -35,6 +36,7 @@ const navLinks: Array<NavLink> = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/players', label: 'Players', icon: Users },
   { to: '/my-team', label: 'My Team', icon: ShieldHalf },
+  { to: '/trades', label: 'Trades', icon: ArrowLeftRight },
   // News is out of scope for now. The page at /news and its dummy data are
   // untouched — it just isn't linked from anywhere.
   { to: '/news', label: 'News', icon: Newspaper, parked: true },

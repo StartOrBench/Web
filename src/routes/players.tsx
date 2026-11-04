@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   ChevronDown,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 
 import type { PlayerCardSeed } from '@/hooks/usePlayerCard'
+import type { TradeTarget } from '@/components/PlayerCardModal'
 import type { NflPlayer, NflPlayerSummary } from '@/lib/api'
 import {
   getActivePlayersByPositionAll,
@@ -28,6 +29,7 @@ import TeamBadge from '@/components/ui/TeamBadge'
 import LazyPlayerTrend from '@/components/ui/LazyPlayerTrend'
 import PlayerCardModal from '@/components/PlayerCardModal'
 import { useTeamRoster } from '@/hooks/useTeamRoster'
+import { useLeagueRosterOwners } from '@/hooks/useLeagueRosterOwners'
 import { useCurrentTeam } from '@/context/TeamContext'
 
 export const Route = createFileRoute('/players')({
@@ -98,6 +100,7 @@ interface BrowseRow {
 function PlayersPage() {
   const { currentTeam, currentTeamId } = useCurrentTeam()
   const { players: roster } = useTeamRoster(currentTeamId)
+  const { ownerOf } = useLeagueRosterOwners(currentTeam?.leagueId ?? null)
   const [query, setQuery] = useState('')
 
   // Browse mode (no search query): every fantasy position, loaded once and
@@ -322,6 +325,16 @@ function PlayersPage() {
   }
 
   const isLoading = isSearchMode ? searchLoading : browseLoading
+
+  // Who (if anyone else) rosters the selected player in the current league — drives the
+  // Propose Trade action in the card modal. Null for a free agent, your own team, or an
+  // imported league (trades are native-league only).
+  const tradeTarget = useMemo<TradeTarget | null>(() => {
+    if (!selected || !currentTeam || currentTeam.isImported) return null
+    const owner = ownerOf(selected.playerId)
+    if (!owner || owner.userTeamId === currentTeamId) return null
+    return { teamId: owner.userTeamId, teamName: owner.teamName, ownerName: owner.ownerName }
+  }, [selected, currentTeam, currentTeamId, ownerOf])
 
   return (
     <div className="min-h-screen bg-gray-950">
@@ -755,6 +768,7 @@ function PlayersPage() {
           playerId={selected.playerId}
           seed={selected.seed}
           onClose={() => setSelected(null)}
+          tradeTarget={tradeTarget}
         />
       )}
     </div>

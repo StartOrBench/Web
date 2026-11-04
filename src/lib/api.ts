@@ -1427,6 +1427,113 @@ export async function getLeagueTrades(
   }
 }
 
+/** Players and/or defenses on one side of a trade. */
+export interface TradeAssets {
+  playerIds: Array<string>
+  defIds: Array<string>
+}
+
+/** Body for POST /fantasy/leagues/{leagueId}/trades — give is the caller's team's assets, receive is what it asks for. */
+export interface ProposeTradeRequest {
+  recipientTeamId: string
+  give: TradeAssets
+  receive: TradeAssets
+  message?: string
+}
+
+export type ProposeTradeResult =
+  | { ok: true; trade: Trade }
+  | { ok: false; error: string }
+
+export type TradeActionResult =
+  | { ok: true; trade: Trade }
+  | { ok: false; error: string }
+
+/**
+ * POST /fantasy/leagues/{leagueId}/trades — offers a trade from the caller's team in this league.
+ * 400 a bad offer, 403 no team in the league, 404 no league/recipient, 409 imported league, draft
+ * in progress, or a locked (already-started) player/defense.
+ */
+export async function proposeTrade(
+  leagueId: number,
+  request: ProposeTradeRequest,
+): Promise<ProposeTradeResult> {
+  try {
+    const res = await apiFetch(`/fantasy/leagues/${leagueId}/trades`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    })
+
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, error: 'Your session has expired. Please sign in again.' }
+    }
+    if (res.status === 400) {
+      return {
+        ok: false,
+        error: "That trade isn't valid — each side needs at least one player or defense, with no duplicates, and everything offered has to really be on that team's roster.",
+      }
+    }
+    if (res.status === 404) {
+      return { ok: false, error: 'That team or league could not be found.' }
+    }
+    if (res.status === 409) {
+      return {
+        ok: false,
+        error: "This trade can't be sent right now — the league may be imported, mid-draft, or include a player whose game has already started this week.",
+      }
+    }
+    if (!res.ok) {
+      return { ok: false, error: `Could not send the trade (server returned ${res.status}).` }
+    }
+
+    return { ok: true, trade: (await res.json()) as Trade }
+  } catch (err) {
+    console.error('proposeTrade error:', err)
+    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+  }
+}
+
+/** Shared by accept/decline/cancel — each is a bare POST on one trade. */
+async function postTradeAction(
+  tradeId: string,
+  action: 'accept' | 'decline' | 'cancel',
+): Promise<TradeActionResult> {
+  try {
+    const res = await apiFetch(`/fantasy/trades/${tradeId}/${action}`, { method: 'POST' })
+
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, error: "You're not allowed to do that on this trade." }
+    }
+    if (res.status === 404) {
+      return { ok: false, error: 'This trade could not be found.' }
+    }
+    if (res.status === 409) {
+      return {
+        ok: false,
+        error: 'This trade is no longer pending — it may have already been responded to or expired.',
+      }
+    }
+    if (!res.ok) {
+      return { ok: false, error: `Could not update the trade (server returned ${res.status}).` }
+    }
+
+    return { ok: true, trade: (await res.json()) as Trade }
+  } catch (err) {
+    console.error(`${action}Trade error:`, err)
+    return { ok: false, error: 'Could not reach the server. Check your connection and try again.' }
+  }
+}
+
+/** POST /fantasy/trades/{tradeId}/accept — the receiving team's owner accepts; the players move immediately. */
+export const acceptTrade = (tradeId: string): Promise<TradeActionResult> => postTradeAction(tradeId, 'accept')
+
+/** POST /fantasy/trades/{tradeId}/decline — the receiving team's owner turns the offer down. */
+export const declineTrade = (tradeId: string): Promise<TradeActionResult> => postTradeAction(tradeId, 'decline')
+
+/** POST /fantasy/trades/{tradeId}/cancel — the proposing team's owner withdraws a pending offer. */
+export const cancelTrade = (tradeId: string): Promise<TradeActionResult> => postTradeAction(tradeId, 'cancel')
+
 // ─── Fantasy Roster endpoints ─────────────────────────────────────────────────
 
 /** GET /fantasy/rosters/{id} */
@@ -1462,6 +1569,7 @@ export async function getFantasyRosterByTeam(
 export interface RosteredAsset {
   playerId: string | null
   defId: string | null
+  rosterId: string
 }
 
 /**
