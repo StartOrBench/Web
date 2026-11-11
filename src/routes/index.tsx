@@ -8,6 +8,7 @@ import {
   BarChart2,
   ChevronLeft,
   ChevronRight,
+  ListOrdered,
   RefreshCw,
   Star,
   TrendingUp,
@@ -20,16 +21,18 @@ import 'react-grid-layout/css/styles.css'
 import 'react-resizable/css/styles.css'
 
 import type { NewsArticle, TopPerformer } from '@/data/dummy'
-import type { FantasyMatchups, Trade } from '@/lib/api'
+import type { FantasyMatchups } from '@/lib/api'
 import StatCard from '@/components/ui/StatCard'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 import TeamBadge from '@/components/ui/TeamBadge'
 import { statusConfig } from '@/lib/playerStatus'
 import { cn } from '@/lib/utils'
-import { getLeagueMatchups, getLeagueTrades, getWeeklyTopFive } from '@/lib/api'
+import { transactionsToRows } from '@/lib/leagueHistory'
+import { getLeagueMatchups, getWeeklyTopFive } from '@/lib/api'
 import { useTeamRoster } from '@/hooks/useTeamRoster'
 import { useLeagueTeams } from '@/hooks/useLeagueTeams'
+import { useLeagueHistory } from '@/hooks/useLeagueHistory'
 import { DEFAULT_ROSTER_CONFIG, assignSlots } from '@/lib/lineupSlots'
 import { useNflWeek } from '@/hooks/useNflWeek'
 import { useAuth } from '@/context/AuthContext'
@@ -587,38 +590,18 @@ function MyLineupWidget() {
 
 // ─── Widget: Recent Transactions ─────────────────────────────────────────────
 
+const TRANSACTION_ICONS: Record<string, { icon: typeof ArrowLeftRight; color: string }> = {
+  TRADE: { icon: ArrowLeftRight, color: 'text-blue-400 bg-blue-400/10' },
+  DRAFT: { icon: ListOrdered, color: 'text-purple-400 bg-purple-400/10' },
+}
+
 function TransactionsWidget() {
   const { currentTeam } = useCurrentTeam()
-  const [trades, setTrades] = useState<Array<Trade>>([])
-  const [loading, setLoading] = useState(false)
-  // Trades are the only roster moves the API records, and only native leagues have them.
+  // Trades and draft picks are the only roster moves the API records, and only native leagues have them.
   const leagueId = currentTeam && !currentTeam.isImported ? currentTeam.leagueId : null
+  const { transactions: history, loading } = useLeagueHistory(leagueId)
 
-  useEffect(() => {
-    if (leagueId == null) {
-      setTrades([])
-      return
-    }
-    let cancelled = false
-    setLoading(true)
-    getLeagueTrades(leagueId, 'ACCEPTED', 10).then((result) => {
-      if (cancelled) return
-      setTrades(result)
-      setLoading(false)
-    })
-    return () => { cancelled = true }
-  }, [leagueId])
-
-  // One row per player or defense that changed hands.
-  const transactions = trades.flatMap((trade) =>
-    trade.items.map((item) => ({
-      id: `${trade.tradeId}-${item.playerId ?? item.defId}`,
-      playerName: item.name,
-      position: item.position,
-      toTeam: item.fromTeamId === trade.proposerTeamId ? trade.recipientTeamName : trade.proposerTeamName,
-      timestamp: trade.respondedAt ?? trade.createdAt,
-    })),
-  )
+  const transactions = transactionsToRows(history).slice(0, 10)
   const emptyMessage = !currentTeam
     ? 'No team selected'
     : currentTeam.isImported
@@ -629,28 +612,38 @@ function TransactionsWidget() {
 
   return (
     <div className="h-full flex flex-col">
-      <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3 flex items-center gap-2">
-        <RefreshCw size={14} />
-        Recent Moves
-      </h3>
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide flex items-center gap-2">
+          <RefreshCw size={14} />
+          Recent Moves
+        </h3>
+        {leagueId != null && (
+          <Link
+            to="/leagues/$leagueId/history"
+            params={{ leagueId: String(leagueId) }}
+            className="text-xs text-green-400 hover:text-green-300 flex items-center gap-1 transition-colors"
+          >
+            All <ArrowRight size={12} />
+          </Link>
+        )}
+      </div>
       {transactions.length === 0 ? (
         <EmptyWidget message={emptyMessage} />
       ) : (
         <div className="flex-1 overflow-y-auto space-y-2">
           {transactions.map((tx) => {
             const date = new Date(tx.timestamp)
+            const { icon: Icon, color } = TRANSACTION_ICONS[tx.type] ?? TRANSACTION_ICONS.TRADE
             return (
               <div key={tx.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700/50 transition-colors">
-                <div className="p-1.5 rounded-md flex-shrink-0 text-blue-400 bg-blue-400/10" title="Traded">
-                  <ArrowLeftRight size={12} />
+                <div className={cn('p-1.5 rounded-md flex-shrink-0', color)}>
+                  <Icon size={12} />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-white truncate">
-                    Traded · {tx.playerName}
-                  </p>
+                  <p className="text-sm font-semibold text-white truncate">{tx.title}</p>
                   <div className="flex items-center gap-1 min-w-0">
-                    <PositionBadge position={tx.position} />
-                    <span className="text-xs text-gray-500 truncate">to {tx.toTeam}</span>
+                    {tx.position && <PositionBadge position={tx.position} />}
+                    <span className="text-xs text-gray-500 truncate">{tx.subtitle}</span>
                   </div>
                 </div>
                 <div className="text-right flex-shrink-0">
