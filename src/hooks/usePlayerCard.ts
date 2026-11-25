@@ -43,6 +43,8 @@ export interface PlayerCardData {
   games: number | null
   /** The six stat cells, in the order the card lays them out. */
   stats: Array<PlayerCardStat>
+  /** Latest injury report status (e.g. "Questionable"); null when not on the report. */
+  injuryStatus: string | null
 }
 
 /**
@@ -304,6 +306,7 @@ export function usePlayerCard(
         stats: stats
           ? toStats(position, stats)
           : toSummaryStats(position, summary),
+        injuryStatus: summary?.injuryStatus ?? null,
       })
     }
 

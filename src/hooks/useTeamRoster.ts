@@ -8,6 +8,7 @@ import {
   getPlayerById,
   getTeamName,
 } from '@/lib/api'
+import { mapInjuryStatus } from '@/lib/playerStatus'
 
 // ─── Entry → MyTeamPlayer ─────────────────────────────────────────────────────
 
@@ -52,7 +53,7 @@ function toPlayer(
     teamName: full?.teamKey ?? '',
     projectedPoints: Number(summary.projectedPoints ?? 0),
     lastWeekPoints: Number(summary.previousWeekPoints ?? 0),
-    status: 'active',
+    status: mapInjuryStatus(summary.injuryStatus),
     headshotUrl: full?.headshotUrl ?? '',
     isStarter: entry.isStarter,
     slot: 'BN',
