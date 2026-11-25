@@ -39,7 +39,7 @@ export default function TeamSwitcher({ className }: TeamSwitcherProps) {
   if (loading || teams.length <= 1) return null
 
   return (
-    <div className={cn('relative', className)} ref={containerRef}>
+    <div className={cn('relative', className)} ref={containerRef} data-tour="team-switcher">
       <button
         onClick={() => setOpen((o) => !o)}
         className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-gray-300 hover:text-white hover:bg-gray-700 rounded-lg transition-colors"

@@ -10,33 +10,71 @@ export interface TourStep {
   placement?: 'top' | 'bottom' | 'left' | 'right'
 }
 
-// Phase 1 fixture — exercises the engine end to end (same-route spotlight,
-// cross-route navigation, polling for a target that mounts after a route
-// change) before Phase 2 replaces this with the full step list from
-// TUTORIAL_DESIGN.md.
+// The real step list from TUTORIAL_DESIGN.md. Spans three routes — the tour
+// engine navigates between them itself (see TourContext.goToStep).
 export const TOUR_STEPS: Array<TourStep> = [
   {
-    id: 'logo',
+    id: 'welcome',
     route: '/',
-    target: 'app-logo',
-    title: 'Welcome to StartOrBench',
-    body: 'Quick tour — Back and Skip work anytime.',
+    target: 'dashboard-stats',
+    title: 'Your season at a glance',
+    body: 'Record, points for, projected lineup score, and league rank — all live.',
     placement: 'bottom',
   },
   {
-    id: 'nav-players',
+    id: 'lineup',
     route: '/',
-    target: 'nav-players',
-    title: 'Browse players',
-    body: 'Search every NFL player and see their season stats.',
-    placement: 'bottom',
+    target: 'dashboard-lineup-widget',
+    title: "This week's starters",
+    body: 'Your starting lineup and their projected points, right on the dashboard.',
+    placement: 'right',
+  },
+  {
+    id: 'rearrange',
+    route: '/',
+    target: 'dashboard-grid',
+    title: 'Make it yours',
+    body: 'Drag any card by its top handle to rearrange or resize the dashboard. Reset Layout undoes it.',
+    placement: 'top',
   },
   {
     id: 'players-search',
     route: '/players',
     target: 'players-search',
-    title: 'Try the search',
-    body: 'Type a name to filter the player list instantly.',
+    title: 'Find any player',
+    body: 'Search every NFL player by name and see their season stats, even ones not on your roster.',
+    placement: 'bottom',
+  },
+  {
+    id: 'optimize',
+    route: '/my-team',
+    target: 'my-team-optimize-btn',
+    title: 'One click, best lineup',
+    body: 'Optimize Lineup fills your starting slots with your highest-projected players.',
+    placement: 'bottom',
+  },
+  {
+    id: 'save',
+    route: '/my-team',
+    target: 'my-team-save-btn',
+    title: "Don't forget to save",
+    body: 'Lineup changes stay local until you hit Save, so you can experiment freely first.',
+    placement: 'bottom',
+  },
+  {
+    id: 'team-switcher',
+    route: '/my-team',
+    target: 'team-switcher',
+    title: 'Managing more than one team?',
+    body: 'Switch which fantasy team the whole app is scoped to, right from the header.',
+    placement: 'bottom',
+  },
+  {
+    id: 'nav',
+    route: '/my-team',
+    target: 'nav-trades',
+    title: "That's the tour",
+    body: 'Explore Trades, Players, and your Dashboard whenever you like.',
     placement: 'bottom',
   },
 ]

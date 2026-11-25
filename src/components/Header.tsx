@@ -1,5 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ArrowLeftRight,
   Download,
@@ -18,6 +18,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { displayName } from '@/lib/auth'
+import { subscribeToMobileNavOpenRequest } from '@/lib/mobileNav'
 import TeamSwitcher from '@/components/TeamSwitcher'
 
 interface NavLink {
@@ -47,6 +48,7 @@ const navLinks: Array<NavLink> = [
 // so both copies carry the same data-tour id and a step works at any width.
 const NAV_TOUR_IDS: Record<string, string> = {
   '/players': 'nav-players',
+  '/trades': 'nav-trades',
 }
 
 const visibleNavLinks = navLinks.filter((link) => !link.parked)
@@ -55,6 +57,11 @@ export default function Header() {
   const [isOpen, setIsOpen] = useState(false)
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+
+  // A tour step whose only reachable target lives in the drawer (e.g. the
+  // header's TeamSwitcher) needs it open first, since on mobile it's always
+  // in the DOM but translated off-screen until the user opens it themselves.
+  useEffect(() => subscribeToMobileNavOpenRequest(() => setIsOpen(true)), [])
 
   // Falls back to the email until a username is chosen — see `displayName`.
   const name = displayName(user)

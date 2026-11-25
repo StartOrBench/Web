@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { TourStep } from '@/lib/tourSteps'
 import { useTour } from '@/context/TourContext'
+import { requestMobileNavOpen } from '@/lib/mobileNav'
 
 // The pipeline that fills a step's target is whatever just rendered it —
 // often async data — so this is "how long to wait for it to show up," not a
@@ -25,6 +26,17 @@ interface Rect {
 function measure(el: Element): Rect {
   const r = el.getBoundingClientRect()
   return { top: r.top, left: r.left, width: r.width, height: r.height }
+}
+
+/**
+ * A nonzero-size box isn't enough — the mobile drawer's nav links stay in
+ * the DOM at full size while closed, just translated past the left edge via
+ * CSS transform. This also requires the box to actually overlap the
+ * viewport, which a translated-off-screen element doesn't.
+ */
+function isOnScreen(el: Element): boolean {
+  const r = el.getBoundingClientRect()
+  return r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < window.innerWidth && r.top < window.innerHeight
 }
 
 /**
@@ -64,21 +76,26 @@ function useTourTarget(target: string | null, onMissing: () => void): Rect | nul
     }
 
     const tryFind = (): boolean => {
-      // Some targets (nav links) exist twice — once in the desktop inline
-      // nav, once in the mobile drawer — sharing one data-tour id so a step
-      // works at any width. Prefer whichever copy is actually visible rather
-      // than always grabbing the first match in DOM order, which would be
-      // the desktop copy's `display: none` box on a narrow viewport.
-      const candidates = document.querySelectorAll(`[data-tour="${target}"]`)
-      el = Array.from(candidates).find((c) => {
-        const r = c.getBoundingClientRect()
-        return r.width > 0 && r.height > 0
-      }) ?? null
-      if (!el) return false
-      if (pollTimer) clearInterval(pollTimer)
-      if (giveUpTimer) clearTimeout(giveUpTimer)
-      attach()
-      return true
+      // Some targets (nav links, the TeamSwitcher) exist twice — once in the
+      // desktop inline nav, once in the mobile drawer — sharing one
+      // data-tour id so a step works at any width. Prefer whichever copy is
+      // actually on-screen rather than always grabbing the first DOM match.
+      const candidates = Array.from(document.querySelectorAll(`[data-tour="${target}"]`))
+      el = candidates.find(isOnScreen) ?? null
+
+      if (el) {
+        if (pollTimer) clearInterval(pollTimer)
+        if (giveUpTimer) clearTimeout(giveUpTimer)
+        attach()
+        return true
+      }
+
+      // The target exists but every copy is off-screen — the mobile drawer
+      // case, not "hasn't mounted yet" — so ask it to open instead of
+      // waiting out the full timeout. Safe to call every tick: opening an
+      // already-open drawer is a no-op.
+      if (candidates.length > 0) requestMobileNavOpen()
+      return false
     }
 
     if (!tryFind()) {

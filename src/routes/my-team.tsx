@@ -557,6 +557,7 @@ function MyTeamPage() {
             <button
               onClick={optimizeRoster}
               disabled={roster.length === 0}
+              data-tour="my-team-optimize-btn"
               className="flex items-center gap-2 px-3 py-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 disabled:hover:bg-gray-800 text-gray-300 text-sm rounded-lg border border-gray-700 transition-colors"
             >
               <Sparkles size={14} />
@@ -573,6 +574,7 @@ function MyTeamPage() {
             <button
               onClick={saveLineup}
               disabled={!canSave || saving}
+              data-tour="my-team-save-btn"
               className="flex items-center gap-2 px-3 py-2 bg-green-600 hover:bg-green-500 disabled:opacity-50 disabled:hover:bg-green-600 text-white text-sm font-semibold rounded-lg transition-colors"
             >
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
