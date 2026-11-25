@@ -5,6 +5,7 @@ import {
   CalendarDays,
   Check,
   Download,
+  HelpCircle,
   Loader2,
   Mail,
   Minus,
@@ -20,6 +21,7 @@ import {
 import type { UserLeagueTeam } from '@/data/dummy'
 import { getFantasyLeagueById, getFantasyTeamsByUser, updateUser as saveUser } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
+import { useTour } from '@/context/TourContext'
 import { useNflWeek } from '@/hooks/useNflWeek'
 
 export const Route = createFileRoute('/profile')({
@@ -57,6 +59,7 @@ function rankSuffix(n: number) {
 export default function ProfilePage() {
   const navigate = useNavigate()
   const { user, updateUser } = useAuth()
+  const { start: startTour } = useTour()
   const week = useNflWeek()
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -400,6 +403,23 @@ export default function ProfilePage() {
               )
             })}
           </div>
+        </div>
+
+        {/* ── Help ─────────────────────────────────────────────────── */}
+        <div className="bg-gray-800 border border-gray-700 rounded-2xl p-5 mt-6 shadow-lg flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <HelpCircle size={18} className="text-gray-400 flex-shrink-0" />
+            <div>
+              <p className="text-sm font-semibold text-white">Need a refresher?</p>
+              <p className="text-xs text-gray-400">Replay the guided tour of the dashboard, players, and your lineup.</p>
+            </div>
+          </div>
+          <button
+            onClick={() => startTour()}
+            className="flex-shrink-0 px-3 py-1.5 text-sm font-medium text-gray-300 hover:text-white bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg transition-colors"
+          >
+            Replay Tutorial
+          </button>
         </div>
       </div>
     </div>

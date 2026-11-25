@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import {
   ArrowLeftRight,
   Download,
+  HelpCircle,
   KeyRound,
   LayoutDashboard,
   LogIn,
@@ -19,6 +20,7 @@ import type { LucideIcon } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { displayName } from '@/lib/auth'
 import { subscribeToMobileNavOpenRequest } from '@/lib/mobileNav'
+import { useTour } from '@/context/TourContext'
 import TeamSwitcher from '@/components/TeamSwitcher'
 
 interface NavLink {
@@ -57,6 +59,7 @@ export default function Header() {
   const [isOpen, setIsOpen] = useState(false)
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const { start: startTour } = useTour()
 
   // A tour step whose only reachable target lives in the drawer (e.g. the
   // header's TeamSwitcher) needs it open first, since on mobile it's always
@@ -155,6 +158,14 @@ export default function Header() {
                   {name}
                 </span>
               </Link>
+              <button
+                onClick={() => startTour()}
+                title="Replay tutorial"
+                aria-label="Replay tutorial"
+                className="p-2 hover:bg-gray-700 rounded-lg transition-colors text-gray-300 hover:text-white"
+              >
+                <HelpCircle size={16} />
+              </button>
               <button
                 onClick={handleLogout}
                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-300 hover:text-white hover:bg-gray-700 rounded-lg transition-colors"
@@ -264,6 +275,18 @@ export default function Header() {
 
         <div className="p-4 border-t border-gray-700 space-y-2">
           {user && <TeamSwitcher className="w-full" />}
+          {user && (
+            <button
+              onClick={() => {
+                startTour()
+                setIsOpen(false)
+              }}
+              className="flex items-center gap-3 w-full p-3 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors"
+            >
+              <HelpCircle size={18} />
+              <span className="text-sm font-medium">Replay Tutorial</span>
+            </button>
+          )}
           {user ? (
             <div className="flex items-center gap-3 p-3 rounded-lg bg-gray-800">
               <Link
