@@ -40,6 +40,7 @@ import { useAuth } from '@/context/AuthContext'
 import { useDraftState } from '@/hooks/useDraftState'
 import { useLeagueTeams } from '@/hooks/useLeagueTeams'
 import LeaguePageShell from '@/components/LeaguePageShell'
+import InjuryBadge from '@/components/ui/InjuryBadge'
 import PositionBadge from '@/components/ui/PositionBadge'
 import SectionCard from '@/components/ui/SectionCard'
 import TeamBadge from '@/components/ui/TeamBadge'
@@ -850,9 +851,12 @@ function AvailablePlayersPanel({
               >
                 <TeamBadge teamKey={p.team} size={20} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-white">
-                    {p.name}
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <p className="truncate text-sm font-semibold text-white">
+                      {p.name}
+                    </p>
+                    <InjuryBadge status={p.injuryStatus} />
+                  </div>
                   {p.lastSeasonPoints != null && (
                     <p className="text-xs text-gray-500">
                       {p.lastSeasonPoints.toFixed(1)} pts last season
