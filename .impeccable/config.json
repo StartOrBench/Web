@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "src/routes/profile.tsx"
+        ],
+        "createdAt": "2026-11-25T20:47:38.633Z",
+        "reason": "Claude verified: text-gray-500 only pairs with disabled:bg-gray-700 (mutually exclusive with the enabled green bg) on the Save button at profile.tsx:219-222 — gray-on-gray, not gray-on-green; pre-existing code, unrelated to the tour feature"
+      }
+    ]
+  }
+}

@@ -174,6 +174,20 @@ export default function TourOverlay() {
   const { active, currentStep, stepIndex, totalSteps, next, back, skip } = useTour()
   const rect = useTourTarget(active ? currentStep?.target ?? null : null, next)
 
+  // Esc/arrow keys work the same as the on-card buttons, including while
+  // still polling for a target (rect === null) — a step that's stalled
+  // waiting on something should still be skippable.
+  useEffect(() => {
+    if (!active) return
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') skip()
+      else if (e.key === 'ArrowRight') next()
+      else if (e.key === 'ArrowLeft' && stepIndex > 0) back()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [active, stepIndex, next, back, skip])
+
   if (!active || !currentStep || !rect) return null
 
   const spotlight: Rect = {
@@ -186,13 +200,22 @@ export default function TourOverlay() {
   const vw = window.innerWidth
   const vh = window.innerHeight
 
+  // Repositions smoothly between steps on the same page (the common case —
+  // most consecutive steps share a route). A cross-route step unmounts this
+  // whole tree instead (rect goes to null while the new target is polled
+  // for), so there's nothing to animate between two different pages anyway.
+  const moveTransition = 'top 250ms ease, left 250ms ease, width 250ms ease, height 250ms ease'
+
   return createPortal(
     <div className="fixed inset-0 z-[100]">
       {/* Four-box scrim framing the spotlight — unlike a box-shadow "hole",
           each box is a real element, so it actually blocks clicks/scroll on
           the dimmed page while leaving the spotlit area's hit-testing to the
           real component underneath, untouched. */}
-      <div className="fixed bg-black/60" style={{ top: 0, left: 0, width: vw, height: Math.max(spotlight.top, 0) }} />
+      <div
+        className="fixed bg-black/60"
+        style={{ top: 0, left: 0, width: vw, height: Math.max(spotlight.top, 0), transition: moveTransition }}
+      />
       <div
         className="fixed bg-black/60"
         style={{
@@ -200,11 +223,18 @@ export default function TourOverlay() {
           left: 0,
           width: vw,
           height: Math.max(vh - (spotlight.top + spotlight.height), 0),
+          transition: moveTransition,
         }}
       />
       <div
         className="fixed bg-black/60"
-        style={{ top: spotlight.top, left: 0, width: Math.max(spotlight.left, 0), height: spotlight.height }}
+        style={{
+          top: spotlight.top,
+          left: 0,
+          width: Math.max(spotlight.left, 0),
+          height: spotlight.height,
+          transition: moveTransition,
+        }}
       />
       <div
         className="fixed bg-black/60"
@@ -213,18 +243,25 @@ export default function TourOverlay() {
           left: spotlight.left + spotlight.width,
           width: Math.max(vw - (spotlight.left + spotlight.width), 0),
           height: spotlight.height,
+          transition: moveTransition,
         }}
       />
 
       {/* Visual ring only — pointer-events pass through to whatever's beneath. */}
       <div
         className="fixed pointer-events-none rounded-lg ring-2 ring-green-400"
-        style={{ top: spotlight.top, left: spotlight.left, width: spotlight.width, height: spotlight.height }}
+        style={{
+          top: spotlight.top,
+          left: spotlight.left,
+          width: spotlight.width,
+          height: spotlight.height,
+          transition: moveTransition,
+        }}
       />
 
       <div
         className="fixed bg-gray-800 border border-gray-700 rounded-xl shadow-2xl p-4"
-        style={{ top: card.top, left: card.left, width: CARD_WIDTH }}
+        style={{ top: card.top, left: card.left, width: CARD_WIDTH, transition: moveTransition }}
       >
         <h3 className="font-bold text-white mb-1">{currentStep.title}</h3>
         <p className="text-sm text-gray-300 mb-3">{currentStep.body}</p>
