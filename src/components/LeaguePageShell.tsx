@@ -1,6 +1,14 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { AlertCircle, ArrowLeft, ListOrdered, Loader2, Settings, Trophy } from 'lucide-react'
+import {
+  AlertCircle,
+  ArrowLeft,
+  History,
+  ListOrdered,
+  Loader2,
+  Settings,
+  Trophy,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { FantasyLeague } from '@/lib/api'
 import { getFantasyLeagueById } from '@/lib/api'
@@ -21,7 +29,7 @@ export default function LeaguePageShell({
   children,
 }: {
   leagueId: number
-  active: 'overview' | 'draft' | 'settings'
+  active: 'overview' | 'draft' | 'history' | 'settings'
   children: (league: FantasyLeague) => ReactNode
 }) {
   const [state, setState] = useState<LoadState>({ status: 'loading' })
@@ -135,6 +143,13 @@ export default function LeaguePageShell({
           active={active === 'draft'}
         />
         <TabLink
+          to="/leagues/$leagueId/history"
+          leagueId={league.leagueId}
+          label="History"
+          icon={History}
+          active={active === 'history'}
+        />
+        <TabLink
           to="/leagues/$leagueId/settings"
           leagueId={league.leagueId}
           label="Settings"
@@ -163,7 +178,11 @@ function TabLink({
   icon: Icon,
   active,
 }: {
-  to: '/leagues/$leagueId' | '/leagues/$leagueId/draft' | '/leagues/$leagueId/settings'
+  to:
+    | '/leagues/$leagueId'
+    | '/leagues/$leagueId/draft'
+    | '/leagues/$leagueId/history'
+    | '/leagues/$leagueId/settings'
   leagueId: number
   label: string
   icon: typeof Trophy
