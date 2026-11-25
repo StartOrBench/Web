@@ -228,6 +228,8 @@ export interface NflPlayer {
   birthdate: string
   experience: number
   headshotUrl: string
+  /** Latest `nfl_player_injuries` status (e.g. "Questionable"); null when the player isn't on the injury report. */
+  injuryStatus: string | null
 }
 
 // ─── NFL Player Summary (from search / findById / team roster endpoints) ─────
@@ -240,6 +242,8 @@ export interface NflPlayerSummary {
   totalFantasyPoints: number | null
   projectedPoints: number | null
   previousWeekPoints: number | null
+  /** Latest `nfl_player_injuries` status (e.g. "Questionable"); null when the player isn't on the injury report. */
+  injuryStatus: string | null
 }
 
 // ─── NFL Teams ────────────────────────────────────────────────────────────────

@@ -3,6 +3,7 @@ import { User } from 'lucide-react'
 
 import type { PlayerCardData } from '@/hooks/usePlayerCard'
 import type { PlayerTrend } from '@/hooks/usePlayerTrend'
+import InjuryBadge from '@/components/ui/InjuryBadge'
 import WeeklyPointsChart from '@/components/ui/WeeklyPointsChart'
 import {
   CARD_BG,
@@ -119,6 +120,7 @@ export default function PlayerCard({ player, trend, className }: Props) {
     posRank,
     games,
     stats,
+    injuryStatus,
   } = player
 
   const accent = accentColor(teamPrimary, teamSecondary)
@@ -204,11 +206,16 @@ export default function PlayerCard({ player, trend, className }: Props) {
       <div className="h-1 shrink-0" style={{ backgroundColor: accent }} />
 
       {/* ─── Meta row ─── */}
-      <div className="font-archivo-narrow flex justify-between px-5 pt-4 pb-2 text-[11px] font-semibold tracking-[0.18em] uppercase">
+      <div className="font-archivo-narrow flex items-center justify-between px-5 pt-4 pb-2 text-[11px] font-semibold tracking-[0.18em] uppercase">
         <span style={{ color: META_MUTED }}>
           {season != null ? `${season} · ${scoring}` : scoring}
         </span>
-        {rankSlot && <span style={{ color: accent }}>{rankSlot}</span>}
+        <div className="flex items-center gap-2">
+          <span className="normal-case">
+            <InjuryBadge status={injuryStatus} />
+          </span>
+          {rankSlot && <span style={{ color: accent }}>{rankSlot}</span>}
+        </div>
       </div>
 
       {/* ─── Stats grid ─── */}

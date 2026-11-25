@@ -26,6 +26,7 @@ import { getTeamLogoUrl } from '@/data/dummy'
 import PositionBadge from '@/components/ui/PositionBadge'
 import PlayerHeadshot from '@/components/ui/PlayerHeadshot'
 import TeamBadge from '@/components/ui/TeamBadge'
+import InjuryBadge from '@/components/ui/InjuryBadge'
 import LazyPlayerTrend from '@/components/ui/LazyPlayerTrend'
 import PlayerCardModal from '@/components/PlayerCardModal'
 import { useTeamRoster } from '@/hooks/useTeamRoster'
@@ -569,7 +570,10 @@ function PlayersPage() {
                         >
                           <td className="px-4 py-3 text-gray-500">{idx + 1}</td>
                           <td className="px-4 py-3">
-                            <p className="font-semibold text-white">{player.name}</p>
+                            <div className="flex items-center gap-2">
+                              <p className="font-semibold text-white">{player.name}</p>
+                              <InjuryBadge status={player.injuryStatus} />
+                            </div>
                           </td>
                           <td className="px-4 py-3">
                             <PositionBadge position={player.position} />
@@ -699,7 +703,10 @@ function PlayersPage() {
                                 size={40}
                               />
                               <div>
-                                <p className="font-semibold text-white">{row.name}</p>
+                                <div className="flex items-center gap-2">
+                                  <p className="font-semibold text-white">{row.name}</p>
+                                  <InjuryBadge status={player?.injuryStatus} />
+                                </div>
                                 {player && <p className="text-xs text-gray-500">#{player.number}</p>}
                               </div>
                             </div>

@@ -9,3 +9,27 @@ export const statusConfig: Record<PlayerStatus, { icon: LucideIcon; color: strin
   out: { icon: XCircle, color: 'text-red-400', label: 'Out' },
   bye: { icon: XCircle, color: 'text-gray-500', label: 'Bye Week' },
 }
+
+/**
+ * Collapses the free-text `injuryStatus` off `nfl_player_injuries` (ESPN's wording, e.g.
+ * "Questionable", "Doubtful", "Out", "Injured Reserve") onto the four buckets `statusConfig`
+ * knows how to render. There's no bye-week signal here — that comes from the schedule, not
+ * the injury report — so this never returns `'bye'`.
+ */
+export function mapInjuryStatus(injuryStatus: string | null | undefined): PlayerStatus {
+  if (!injuryStatus) return 'active'
+  const s = injuryStatus.toLowerCase()
+  if (s.includes('quest')) return 'questionable'
+  if (
+    s.includes('doubt') ||
+    s.includes('out') ||
+    s.includes('ir') ||
+    s.includes('reserve') ||
+    s.includes('pup') ||
+    s.includes('suspend')
+  ) {
+    return 'out'
+  }
+  // An unrecognized but non-empty status is still a flag worth surfacing, not silence.
+  return 'questionable'
+}
