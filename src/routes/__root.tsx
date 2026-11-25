@@ -3,7 +3,9 @@ import { useEffect } from 'react'
 
 import Header from '../components/Header'
 import LiveTickerBanner from '../components/LiveTickerBanner'
+import TourOverlay from '../components/TourOverlay'
 import { useAuth } from '@/context/AuthContext'
+import { TourProvider } from '@/context/TourContext'
 import { isProfileSetupDismissed, needsProfileSetup } from '@/lib/auth'
 
 // Pages that own the whole viewport and run before the user is fully set up.
@@ -24,7 +26,7 @@ function RootLayout() {
   }, [isAuthenticated, user, pathname, navigate])
 
   return (
-    <>
+    <TourProvider>
       {!CHROMELESS_ROUTES.includes(pathname) && (
         <>
           <Header />
@@ -32,7 +34,8 @@ function RootLayout() {
         </>
       )}
       <Outlet />
-    </>
+      <TourOverlay />
+    </TourProvider>
   )
 }
 

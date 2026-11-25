@@ -42,6 +42,13 @@ const navLinks: Array<NavLink> = [
   { to: '/news', label: 'News', icon: Newspaper, parked: true },
 ]
 
+// Tour step targets (see TUTORIAL_DESIGN.md) for nav links that appear twice
+// — once in the inline desktop nav, once in the mobile drawer. Keyed by `to`
+// so both copies carry the same data-tour id and a step works at any width.
+const NAV_TOUR_IDS: Record<string, string> = {
+  '/players': 'nav-players',
+}
+
 const visibleNavLinks = navLinks.filter((link) => !link.parked)
 
 export default function Header() {
@@ -71,6 +78,7 @@ export default function Header() {
 
         <Link
           to="/"
+          data-tour="app-logo"
           className="flex items-center gap-2 ml-3 md:ml-0"
           onClick={() => setIsOpen(false)}
         >
@@ -88,6 +96,7 @@ export default function Header() {
             <Link
               key={to}
               to={to}
+              data-tour={NAV_TOUR_IDS[to]}
               className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-gray-700 transition-colors"
               activeProps={{
                 className:
@@ -195,6 +204,7 @@ export default function Header() {
             <Link
               key={to}
               to={to}
+              data-tour={NAV_TOUR_IDS[to]}
               onClick={() => setIsOpen(false)}
               className="flex items-center gap-3 p-3 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors"
               activeProps={{
