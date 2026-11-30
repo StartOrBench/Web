@@ -724,6 +724,13 @@ const widgetMap: Record<string, React.ReactNode> = {
 
 const visibleWidgets = Object.entries(widgetMap).filter(([key]) => !PARKED_WIDGETS.has(key))
 
+// Tour step targets (see TUTORIAL_DESIGN.md) for the widgets the tour points
+// at. Keyed by widget key; widgets with no entry just aren't a stop.
+const WIDGET_TOUR_IDS: Record<string, string> = {
+  stats: 'dashboard-stats',
+  'my-lineup': 'dashboard-lineup-widget',
+}
+
 function Dashboard() {
   const [layouts, setLayouts] = useState(VISIBLE_LAYOUTS)
   const { width, containerRef } = useContainerWidth()
@@ -749,30 +756,33 @@ function Dashboard() {
       </div>
 
       {width > 0 && (
-        <ResponsiveGridLayout
-          width={width}
-          className="layout"
-          layouts={layouts}
-          breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
-          cols={{ lg: 12, md: 10, sm: 6, xs: 4, xxs: 2 }}
-          rowHeight={60}
-          onLayoutChange={(_layout, allLayouts) => setLayouts(allLayouts as typeof VISIBLE_LAYOUTS)}
-          dragConfig={{ handle: '.drag-handle' }}
-          margin={[12, 12]}
-        >
-          {visibleWidgets.map(([key, widget]) => (
-            <div
-              key={key}
-              className="bg-gray-800 rounded-xl border border-gray-700 shadow-lg overflow-hidden flex flex-col"
-            >
-              {/* Drag handle strip */}
-              <div className="drag-handle h-1.5 w-full bg-gradient-to-r from-gray-700 via-gray-600 to-gray-700 cursor-grab active:cursor-grabbing flex-shrink-0 hover:from-green-700 hover:via-green-600 hover:to-green-700 transition-colors" />
-              <div className="flex-1 p-4 overflow-hidden min-h-0">
-                {widget}
+        <div data-tour="dashboard-grid">
+          <ResponsiveGridLayout
+            width={width}
+            className="layout"
+            layouts={layouts}
+            breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
+            cols={{ lg: 12, md: 10, sm: 6, xs: 4, xxs: 2 }}
+            rowHeight={60}
+            onLayoutChange={(_layout, allLayouts) => setLayouts(allLayouts as typeof VISIBLE_LAYOUTS)}
+            dragConfig={{ handle: '.drag-handle' }}
+            margin={[12, 12]}
+          >
+            {visibleWidgets.map(([key, widget]) => (
+              <div
+                key={key}
+                data-tour={WIDGET_TOUR_IDS[key]}
+                className="bg-gray-800 rounded-xl border border-gray-700 shadow-lg overflow-hidden flex flex-col"
+              >
+                {/* Drag handle strip */}
+                <div className="drag-handle h-1.5 w-full bg-gradient-to-r from-gray-700 via-gray-600 to-gray-700 cursor-grab active:cursor-grabbing flex-shrink-0 hover:from-green-700 hover:via-green-600 hover:to-green-700 transition-colors" />
+                <div className="flex-1 p-4 overflow-hidden min-h-0">
+                  {widget}
+                </div>
               </div>
-            </div>
-          ))}
-        </ResponsiveGridLayout>
+            ))}
+          </ResponsiveGridLayout>
+        </div>
       )}
     </div>
   )

@@ -356,6 +356,7 @@ function PlayersPage() {
             />
             <input
               ref={inputRef}
+              data-tour="players-search"
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
