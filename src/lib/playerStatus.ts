@@ -30,6 +30,8 @@ export function mapInjuryStatus(injuryStatus: string | null | undefined): Player
   ) {
     return 'out'
   }
-  // An unrecognized but non-empty status is still a flag worth surfacing, not silence.
-  return 'questionable'
+  // Anything else (e.g. "Active", "Probable") isn't a doubt/out-type designation,
+  // so it shouldn't be flagged as questionable — that previously caught every
+  // non-null status the three checks above didn't recognize.
+  return 'active'
 }
