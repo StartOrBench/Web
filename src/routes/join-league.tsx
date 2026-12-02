@@ -19,17 +19,19 @@ function JoinLeaguePage() {
   if (!user) return null
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-white">Join a League</h1>
-        <p className="text-sm text-gray-400 mt-1">
-          Use an invite code from a commissioner, or respond to an invite that's
-          already waiting for you.
-        </p>
-      </div>
+    <div className="min-h-screen bg-gray-950">
+      <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold text-white">Join a League</h1>
+          <p className="text-sm text-gray-400 mt-1">
+            Use an invite code from a commissioner, or respond to an invite that's
+            already waiting for you.
+          </p>
+        </div>
 
-      <JoinByCodeCard />
-      <PendingInvitesCard />
+        <JoinByCodeCard />
+        <PendingInvitesCard />
+      </div>
     </div>
   )
 }

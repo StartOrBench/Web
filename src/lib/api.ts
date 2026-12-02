@@ -1471,8 +1471,11 @@ export async function proposeTrade(
       body: JSON.stringify(request),
     })
 
-    if (res.status === 401 || res.status === 403) {
+    if (res.status === 401) {
       return { ok: false, error: 'Your session has expired. Please sign in again.' }
+    }
+    if (res.status === 403) {
+      return { ok: false, error: "You don't have a team in this league, so you can't propose a trade." }
     }
     if (res.status === 400) {
       return {

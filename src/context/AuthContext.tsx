@@ -28,6 +28,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // token backing it is already gone.
   useEffect(() => subscribeToSession(setSessionState), [])
 
+  // A token that expires while this tab just sits open is otherwise only
+  // noticed the next time something calls getToken() — e.g. the next apiFetch
+  // — so a user can look signed in for the whole idle stretch and then hit a
+  // confusing failure on the action that finally makes that call. Re-checking
+  // on a timer and on tab refocus calls getSession() purely for its side
+  // effect of clearing (and notifying) an expired session, so isAuthenticated
+  // flips before the user acts rather than mid-action.
+  useEffect(() => {
+    const recheck = () => getSession()
+    const interval = setInterval(recheck, 60_000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') recheck()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
+
   const login = useCallback((nextToken: string, nextUser: UserDto) => {
     setSession(nextToken, nextUser)
     setSessionState({ token: nextToken, user: nextUser })
