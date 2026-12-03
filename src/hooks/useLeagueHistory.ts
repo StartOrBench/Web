@@ -31,7 +31,9 @@ export function useLeagueHistory(leagueId: number | null): LeagueHistory {
     let cancelled = false
     setLoading(true)
     Promise.all([
-      getLeagueTrades(leagueId, 'ACCEPTED', 200),
+      // 100 is the backend's hard cap (TradeRepository#findByLeague) — asking
+      // for more throws, which surfaces as a request failure here.
+      getLeagueTrades(leagueId, 'ACCEPTED', 100),
       getDraftState(leagueId),
     ]).then(([trades, draftState]) => {
       if (cancelled) return
