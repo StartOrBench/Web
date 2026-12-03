@@ -94,6 +94,13 @@ function LoginPage() {
         <p className="text-center text-sm text-gray-500 mt-4">
           Signing in with Google creates your Start or Bench account automatically.
         </p>
+
+        <Link
+          to="/about"
+          className="block text-center text-sm text-gray-500 hover:text-gray-300 transition-colors mt-6"
+        >
+          What is Start or Bench?
+        </Link>
       </div>
     </div>
   )

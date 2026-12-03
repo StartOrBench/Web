@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   Download,
   HelpCircle,
+  Info,
   KeyRound,
   LayoutDashboard,
   LogIn,
@@ -12,7 +13,6 @@ import {
   Newspaper,
   Plus,
   ShieldHalf,
-  Trophy,
   Users,
   X,
 } from 'lucide-react'
@@ -40,6 +40,8 @@ const navLinks: Array<NavLink> = [
   { to: '/players', label: 'Players', icon: Users },
   { to: '/my-team', label: 'My Team', icon: ShieldHalf },
   { to: '/trades', label: 'Trades', icon: ArrowLeftRight },
+  // Links to the public project pages (About links onward to Team and Tutorial).
+  { to: '/about', label: 'About', icon: Info },
   // News is out of scope for now. The page at /news and its dummy data are
   // untouched — it just isn't linked from anywhere.
   { to: '/news', label: 'News', icon: Newspaper, parked: true },
@@ -92,9 +94,11 @@ export default function Header() {
           className="flex items-center gap-2 ml-3 md:ml-0"
           onClick={() => setIsOpen(false)}
         >
-          <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-green-400 to-emerald-600 shadow">
-            <Trophy size={16} className="text-white" />
-          </div>
+          <img
+            src="/brand/logo.png"
+            alt="Start or Bench"
+            className="w-8 h-8 rounded-lg shadow object-cover"
+          />
           <span className="text-white font-bold text-lg tracking-tight hidden sm:block">
             Start<span className="text-green-400">or</span>Bench
           </span>
@@ -201,9 +205,11 @@ export default function Header() {
       >
         <div className="flex items-center justify-between p-4 border-b border-gray-700">
           <div className="flex items-center gap-2">
-            <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-green-400 to-emerald-600">
-              <Trophy size={16} className="text-white" />
-            </div>
+            <img
+              src="/brand/logo.png"
+              alt="Start or Bench"
+              className="w-8 h-8 rounded-lg object-cover"
+            />
             <span className="font-bold text-lg">
               Start<span className="text-green-400">or</span>Bench
             </span>
